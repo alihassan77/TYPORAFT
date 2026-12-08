@@ -1,0 +1,29 @@
+{
+ "description": "Glitter Gorge: mint top word with teal outline, orange main word with red extrude, dark navy ring only (no white ring)",
+ "source": "Special Meta/GlitterGorge/GlitterGorge.psd > ui/Group 770 + Group 769",
+ "lineGap": -6,
+ "tracking": 0,
+ "lines": [
+  {"style": "top", "size": 70},
+  {"style": "main", "size": 100}
+ ],
+ "styles": {
+  "top": {
+   "gradients": [{"stops": [["#c3ffea", 0], ["#04f6d1", 99]], "angle": -90, "scale": 100}],
+   "rims": [{"color": "#cffff9", "opacity": 72, "angle": -90, "distance": 2, "size": 2},
+            {"color": "#cffff9", "opacity": 100, "angle": 90, "distance": 2, "size": 2}],
+   "depth": {"distance": 6, "steps": 2, "grow": 6, "bands": [{"color": "#0d849a", "until": 100}]},
+   "outline": [{"size": 3, "color": "#0389b0"}]
+  },
+  "main": {
+   "gradient": {"stops": [["#f9c428", 0], ["#f55b1e", 99]], "angle": -90, "scale": 118},
+   "rim": {"color": "#fff7c1", "opacity": 75, "angle": 120, "distance": 2, "size": 2},
+   "shade": {"color": "#a42e2f", "opacity": 80, "angle": -75, "distance": 2, "size": 3},
+   "depth": {"distance": 12, "bands": [{"color": "#a42e2e", "until": 100}]}
+  }
+ },
+ "plate": {
+  "strokes": [{"size": 10, "color": "#262a5e"}],
+  "body": {"color": "#262a5e", "radius": 30, "insetX": 10, "insetY": 8}
+ }
+}

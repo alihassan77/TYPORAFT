@@ -1,0 +1,24 @@
+{
+ "description": "FREEDOM BONUS (4th July): pale-blue face, red hard extrude via two drop shadows, thin red outline, no plate (sits on a ribbon)",
+ "source": "Hexa Offer Bundles/1+2 Offer/4thJuly/4th July.psd > Banner/Text",
+ "lineGap": -4,
+ "tracking": 0,
+ "lines": [
+  {"style": "main", "size": 100},
+  {"style": "sub", "size": 70, "dx": 30}
+ ],
+ "styles": {
+  "main": {
+   "gradient": {"stops": [["#cde4ff", 0], ["#eaf2ff", 27], ["#9cabfc", 100]], "angle": -81, "scale": 118},
+   "faceStrokes": [{"size": 2, "color": "#c4002d"}],
+   "depth": {"distance": 4, "steps": 2, "grow": 3, "angle": 118, "bands": [{"color": "#c4002e", "until": 50}, {"color": "#a80027", "until": 100}]}
+  },
+  "sub": {
+   "gradient": {"stops": [["#f8df10", 0], ["#f89510", 100]], "angle": -81, "scale": 118},
+   "rim": {"color": "#fffad2", "opacity": 74, "angle": 95, "distance": 2, "size": 0},
+   "faceStrokes": [{"size": 2, "color": "#c4002d"}],
+   "depth": {"distance": 4, "steps": 2, "grow": 3, "angle": 118, "bands": [{"color": "#c4002e", "until": 50}, {"color": "#a80027", "until": 100}]}
+  }
+ },
+ "plate": {}
+}

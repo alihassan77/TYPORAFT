@@ -1,0 +1,21 @@
+{
+ "description": "Ali's skill branding (TYVO palette): cream->brass polished face, dark bronze extrude, dark gap + brass outline, charcoal plate with brass ring",
+ "source": "TYVO banner palette (#F7EEDF, #E2CBA0, #B8925A, #B89B6C, #4A3F2E, #1B1D23)",
+ "lineGap": -6,
+ "tracking": 2,
+ "lines": [{"style": "brass", "size": 100}],
+ "styles": {
+  "brass": {
+   "gradient": {"stops": [["#F7EEDF", 0], ["#E2CBA0", 55], ["#B8925A", 100]], "angle": -90, "scale": 110},
+   "rim": {"color": "#FFFFFF", "opacity": 85, "angle": 90, "distance": 3, "size": 1},
+   "shade": {"color": "#7A5E36", "opacity": 45, "angle": -90, "distance": 2, "size": 3},
+   "depth": {"distance": 9, "steps": 4, "grow": 1, "bands": [{"color": "#6B5A3E", "until": 40}, {"color": "#4A3F2E", "until": 100}]},
+   "outline": [{"size": 3, "color": "#1B1D23"}, {"size": 6, "color": "#B89B6C"}]
+  }
+ },
+ "plate": {
+  "strokes": [{"size": 9, "color": "#23252B"}, {"size": 11, "color": "#B89B6C", "opacity": 70}],
+  "shadow": {"color": "#000000", "opacity": 55, "distance": 10, "size": 22},
+  "body": {"color": "#23252B", "radius": 30, "insetX": 38, "insetY": 8}
+ }
+}

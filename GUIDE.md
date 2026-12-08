@@ -1,0 +1,47 @@
+# TYPORAFT – Team Guide
+
+*Illustrative Title Creation Skill by Ali*
+
+Make an editable game-title PSD (live text per letter, layer styles, plate) from a reference image in a few minutes.
+
+## What you need
+- Photoshop 2021 or newer
+- Claude Code with the skill installed (once per computer):
+  ```
+  python TYPORAFT/scripts/typoraft.py install
+  ```
+  Then restart Claude Code.
+
+## Make a title
+Give Claude three things:
+1. **Font file:** a `.ttf`, `.otf` or a `.zip` containing one.
+2. **Reference image:** a title whose look you want, such as a screenshot or an old title.
+3. **Title name:** e.g. `BAKERS SHOP`. Say where the line break goes if it matters (`BAKERS|SHOP`).
+
+Example: *"Make a title PSD: font lilita-one.zip, reference sweet_mania.png, title BAKERS SHOP"*
+
+Claude then:
+1. installs the font (if Photoshop was already open with a brand-new font, it asks you to restart Photoshop);
+2. reads the reference and writes a style file next to it;
+3. builds the PSD in Photoshop;
+4. compares it side by side with the reference and tunes it 1–3 times.
+
+You get `<TITLE>.psd` (1024 x 1024, transparent). The reference sits on top as a hidden, locked layer. You also get a compare image in `_typoraft/`.
+
+## What's inside the PSD
+```
+REFERENCE (hidden)
+TITLE <name>            plate: dark ring + white ring + soft shadow
+  <line>                word outline + shadow
+    FACES               3D extrude (stacked drop shadows)
+      <letter> group    live text: gradient, rim light, shade (+ gloss shape)
+  PLATE BODY            rounded shapes filling the gaps behind the letters
+```
+- Change a letter: edit its text layer. Its styles stay on.
+- Change a colour: double-click the effect on the letter or group.
+- Restyle every letter at once: Copy Layer Style from one letter, select the others, Paste Layer Style.
+
+## Tips
+- The presets (`bakers-wonders`, `hexa-house`, `offer-pink`, ...) are good starting points even without a reference. Ask for e.g. *"WEEKLY|QUEST in hexa-house style"*.
+- Small hand fixes in Photoshop (nudging a letter, painting a highlight) are expected. The PSD is built to be edited.
+- Not generated: icons/objects around the title (candy, gifts), hand-painted gloss blobs.

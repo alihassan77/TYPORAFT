@@ -1,0 +1,358 @@
+// TYPORAFT - shared Photoshop helpers (ExtendScript / ES3).
+// Included by build_title.jsx and probe.jsx.
+
+var TR = TR || {};
+
+TR.c = function (s) { return charIDToTypeID(s); };
+TR.s = function (s) { return stringIDToTypeID(s); };
+TR.NO = DialogModes.NO;
+
+// ---------------------------------------------------------------- files / json
+TR.readText = function (path) {
+    var f = new File(path);
+    f.encoding = "UTF-8";
+    if (!f.open("r")) throw new Error("Cannot read " + path);
+    var t = f.read();
+    f.close();
+    return t;
+};
+
+TR.writeText = function (path, text) {
+    var f = new File(path);
+    f.encoding = "UTF-8";
+    f.lineFeed = "Unix";
+    if (!f.open("w")) throw new Error("Cannot write " + path);
+    f.write(text);
+    f.close();
+};
+
+// Job files are written by typoraft.py, so eval-based parsing is acceptable here.
+TR.parseJSON = function (text) { return eval("(" + text + ")"); };
+
+TR.toJSON = function (v) {
+    if (v === null || v === undefined) return "null";
+    var t = typeof v;
+    if (t === "number") return isFinite(v) ? String(v) : "null";
+    if (t === "boolean") return v ? "true" : "false";
+    if (t === "string") return '"' + v.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r") + '"';
+    if (v instanceof Array) {
+        var a = [];
+        for (var i = 0; i < v.length; i++) a.push(TR.toJSON(v[i]));
+        return "[" + a.join(",") + "]";
+    }
+    var parts = [];
+    for (var k in v) if (v.hasOwnProperty(k)) parts.push(TR.toJSON(String(k)) + ":" + TR.toJSON(v[k]));
+    return "{" + parts.join(",") + "}";
+};
+
+// ---------------------------------------------------------------- prefs
+TR.pushPrefs = function () {
+    var saved = { ruler: app.preferences.rulerUnits, type: app.preferences.typeUnits, dialogs: app.displayDialogs };
+    app.preferences.rulerUnits = Units.PIXELS;
+    app.preferences.typeUnits = TypeUnits.PIXELS;
+    app.displayDialogs = DialogModes.NO;
+    return saved;
+};
+
+TR.popPrefs = function (saved) {
+    if (!saved) return;
+    app.preferences.rulerUnits = saved.ruler;
+    app.preferences.typeUnits = saved.type;
+    app.displayDialogs = saved.dialogs;
+};
+
+// ---------------------------------------------------------------- colors / enums
+TR.hex = function (hex) {
+    hex = String(hex || "#000000").replace("#", "");
+    if (hex.length === 3) hex = hex.charAt(0) + hex.charAt(0) + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2);
+    return [parseInt(hex.substr(0, 2), 16), parseInt(hex.substr(2, 2), 16), parseInt(hex.substr(4, 2), 16)];
+};
+
+TR.rgb = function (hex) {
+    var v = TR.hex(hex);
+    var d = new ActionDescriptor();
+    d.putDouble(TR.c("Rd  "), v[0]);
+    d.putDouble(TR.c("Grn "), v[1]);
+    d.putDouble(TR.c("Bl  "), v[2]);
+    return d;
+};
+
+TR.solid = function (hex) {
+    var v = TR.hex(hex);
+    var c = new SolidColor();
+    c.rgb.red = v[0]; c.rgb.green = v[1]; c.rgb.blue = v[2];
+    return c;
+};
+
+TR.blend = function (name) {
+    var m = {
+        normal: "Nrml", multiply: "Mltp", screen: "Scrn", overlay: "Ovrl", softlight: "SftL",
+        hardlight: "HrdL", colorburn: "CBrn", colordodge: "CDdg", darken: "Drkn", lighten: "Lghn",
+        difference: "Dfrn", color: "Clr ", luminosity: "Lmns", hue: "H   ", saturation: "Strt"
+    };
+    var key = String(name || "normal").toLowerCase().replace(/[\s_-]/g, "");
+    if (key === "lineardodge" || key === "add") return TR.s("linearDodge");
+    if (key === "linearburn") return TR.s("linearBurn");
+    return TR.c(m[key] || "Nrml");
+};
+
+TR.num = function (v, def) { return (v === undefined || v === null || isNaN(v)) ? def : Number(v); };
+
+TR.linearContour = function () {
+    var c = new ActionDescriptor();
+    c.putString(TR.c("Nm  "), "Linear");
+    var pts = new ActionList();
+    var p0 = new ActionDescriptor(); p0.putDouble(TR.c("Hrzn"), 0); p0.putDouble(TR.c("Vrtc"), 0); pts.putObject(TR.c("CrPt"), p0);
+    var p1 = new ActionDescriptor(); p1.putDouble(TR.c("Hrzn"), 255); p1.putDouble(TR.c("Vrtc"), 255); pts.putObject(TR.c("CrPt"), p1);
+    c.putList(TR.c("Crv "), pts);
+    return c;
+};
+
+// ---------------------------------------------------------------- layer effects (multi-FX aware)
+// Effect objects (all sizes already in PIXELS):
+//   {type:"gradientOverlay", stops:[{color,location,opacity}], angle, scale, blend, opacity}
+//   {type:"colorOverlay", color, blend, opacity}
+//   {type:"stroke", size, color, position:"outside|inside|center", opacity, blend}
+//   {type:"dropShadow"|"innerShadow", color, opacity, angle, distance, spread, size, blend}
+//   {type:"innerGlow"|"outerGlow", color, opacity, spread, size, blend}
+// Several effects of the same type are allowed (Photoshop stacks them; the FIRST one in the list is drawn on top).
+TR.effectDescriptor = function (e) {
+    var t = String(e.type);
+    var d = new ActionDescriptor();
+    d.putBoolean(TR.c("enab"), true);
+    d.putBoolean(TR.s("present"), true);
+    d.putBoolean(TR.s("showInDialog"), true);
+    var opacity = TR.num(e.opacity, 100);
+    switch (t) {
+        case "colorOverlay":
+            d.putEnumerated(TR.c("Md  "), TR.c("BlnM"), TR.blend(e.blend || "normal"));
+            d.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(e.color || "#FFFFFF"));
+            d.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), opacity);
+            return { key: "SoFi", multi: "solidFillMulti", d: d };
+
+        case "gradientOverlay":
+            d.putEnumerated(TR.c("Md  "), TR.c("BlnM"), TR.blend(e.blend || "normal"));
+            d.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), opacity);
+            var g = new ActionDescriptor();
+            g.putString(TR.c("Nm  "), "Custom");
+            g.putEnumerated(TR.c("GrdF"), TR.c("GrdF"), TR.c("CstS"));
+            g.putDouble(TR.c("Intr"), 4096);
+            var stops = e.stops || [{ color: "#FFFFFF", location: 0 }, { color: "#000000", location: 100 }];
+            var cl = new ActionList(), tl = new ActionList();
+            for (var k = 0; k < stops.length; k++) {
+                var st = new ActionDescriptor();
+                st.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(stops[k].color));
+                st.putEnumerated(TR.c("Type"), TR.c("Clry"), TR.c("UsrS"));
+                st.putInteger(TR.c("Lctn"), Math.round(TR.num(stops[k].location, 0) * 40.96));
+                st.putInteger(TR.c("Mdpn"), 50);
+                cl.putObject(TR.c("Clrt"), st);
+                var tr = new ActionDescriptor();
+                tr.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), TR.num(stops[k].opacity, 100));
+                tr.putInteger(TR.c("Lctn"), Math.round(TR.num(stops[k].location, 0) * 40.96));
+                tr.putInteger(TR.c("Mdpn"), 50);
+                tl.putObject(TR.c("TrnS"), tr);
+            }
+            g.putList(TR.c("Clrs"), cl);
+            g.putList(TR.c("Trns"), tl);
+            d.putObject(TR.c("Grad"), TR.c("Grdn"), g);
+            d.putUnitDouble(TR.c("Angl"), TR.c("#Ang"), TR.num(e.angle, -90));
+            d.putEnumerated(TR.c("Type"), TR.c("GrdT"), TR.c("Lnr "));
+            d.putBoolean(TR.c("Rvrs"), e.reverse === true);
+            d.putBoolean(TR.c("Algn"), true);
+            d.putUnitDouble(TR.c("Scl "), TR.c("#Prc"), TR.num(e.scale, 100));
+            var off = new ActionDescriptor();
+            off.putUnitDouble(TR.c("Hrzn"), TR.c("#Prc"), 0);
+            off.putUnitDouble(TR.c("Vrtc"), TR.c("#Prc"), 0);
+            d.putObject(TR.c("Ofst"), TR.c("Pnt "), off);
+            return { key: "GrFl", multi: "gradientFillMulti", d: d };
+
+        case "stroke":
+            var pos = { outside: "OutF", inside: "InsF", center: "CtrF" }[String(e.position || "outside")] || "OutF";
+            d.putEnumerated(TR.c("Styl"), TR.c("FStl"), TR.c(pos));
+            d.putEnumerated(TR.c("PntT"), TR.c("FrFl"), TR.c("SClr"));
+            d.putEnumerated(TR.c("Md  "), TR.c("BlnM"), TR.blend(e.blend || "normal"));
+            d.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), opacity);
+            d.putUnitDouble(TR.c("Sz  "), TR.c("#Pxl"), Math.max(1, Math.round(TR.num(e.size, 3))));
+            d.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(e.color || "#000000"));
+            d.putBoolean(TR.s("overprint"), false);
+            return { key: "FrFX", multi: "frameFXMulti", d: d };
+
+        case "dropShadow":
+        case "innerShadow":
+            d.putEnumerated(TR.c("Md  "), TR.c("BlnM"), TR.blend(e.blend || "normal"));
+            d.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(e.color || "#000000"));
+            d.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), opacity);
+            d.putBoolean(TR.c("uglg"), false);
+            d.putUnitDouble(TR.c("lagl"), TR.c("#Ang"), TR.num(e.angle, 90));
+            d.putUnitDouble(TR.c("Dstn"), TR.c("#Pxl"), Math.round(TR.num(e.distance, 3)));
+            d.putUnitDouble(TR.c("Ckmt"), TR.c("#Prc"), TR.num(e.spread, 0));
+            d.putUnitDouble(TR.c("blur"), TR.c("#Pxl"), Math.round(TR.num(e.size, 0)));
+            d.putUnitDouble(TR.c("Nose"), TR.c("#Prc"), 0);
+            d.putBoolean(TR.c("AntA"), false);
+            d.putObject(TR.c("TrnS"), TR.c("ShpC"), TR.linearContour());
+            if (t === "dropShadow") {
+                d.putBoolean(TR.s("layerConceals"), true);
+                return { key: "DrSh", multi: "dropShadowMulti", d: d };
+            }
+            return { key: "IrSh", multi: "innerShadowMulti", d: d };
+
+        case "outerGlow":
+        case "innerGlow":
+            d.putEnumerated(TR.c("Md  "), TR.c("BlnM"), TR.blend(e.blend || "normal"));
+            d.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(e.color || "#FFFFFF"));
+            d.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), opacity);
+            d.putEnumerated(TR.c("GlwT"), TR.c("BETE"), TR.c("SfBL"));
+            d.putUnitDouble(TR.c("Ckmt"), TR.c("#Prc"), TR.num(e.spread, 0));
+            d.putUnitDouble(TR.c("blur"), TR.c("#Pxl"), Math.round(TR.num(e.size, 5)));
+            d.putUnitDouble(TR.c("Nose"), TR.c("#Prc"), 0);
+            d.putUnitDouble(TR.c("ShdN"), TR.c("#Prc"), 0);
+            d.putBoolean(TR.c("AntA"), true);
+            d.putObject(TR.c("TrnS"), TR.c("ShpC"), TR.linearContour());
+            d.putUnitDouble(TR.c("Inpr"), TR.c("#Prc"), 50);
+            if (t === "outerGlow") return { key: "OrGl", multi: null, d: d };
+            d.putEnumerated(TR.c("glwS"), TR.c("IGSr"), TR.c("SrcE"));
+            return { key: "IrGl", multi: null, d: d };
+    }
+    throw new Error("Unknown effect type: " + t);
+};
+
+TR.buildEffects = function (effects) {
+    var fx = new ActionDescriptor();
+    fx.putUnitDouble(TR.c("Scl "), TR.c("#Prc"), 100);
+    var groups = {}, order = [];
+    for (var i = 0; i < effects.length; i++) {
+        var e = effects[i];
+        if (!e || e.enabled === false) continue;
+        var r = TR.effectDescriptor(e);
+        if (!groups[r.key]) { groups[r.key] = []; order.push(r.key); }
+        groups[r.key].push(r);
+    }
+    for (var j = 0; j < order.length; j++) {
+        var list = groups[order[j]];
+        if (list.length === 1 || !list[0].multi) {
+            fx.putObject(TR.c(order[j]), TR.c(order[j]), list[list.length === 1 ? 0 : 0].d);
+            if (list.length > 1 && !list[0].multi) throw new Error("Effect " + order[j] + " cannot be used twice on one layer.");
+        } else {
+            var al = new ActionList();
+            for (var k = 0; k < list.length; k++) al.putObject(TR.c(order[j]), list[k].d);
+            fx.putList(TR.s(list[0].multi), al);
+        }
+    }
+    return fx;
+};
+
+// Applies effects to the active layer (or group).
+TR.setEffectsOnActive = function (effects) {
+    if (!effects || effects.length === 0) return;
+    var d = new ActionDescriptor();
+    var r = new ActionReference();
+    r.putProperty(TR.c("Prpr"), TR.c("Lefx"));
+    r.putEnumerated(TR.c("Lyr "), TR.c("Ordn"), TR.c("Trgt"));
+    d.putReference(TR.c("null"), r);
+    d.putObject(TR.c("T   "), TR.c("Lefx"), TR.buildEffects(effects));
+    executeAction(TR.c("setd"), d, TR.NO);
+};
+
+TR.setEffects = function (layer, effects) {
+    if (!effects || effects.length === 0) return;
+    app.activeDocument.activeLayer = layer;
+    TR.setEffectsOnActive(effects);
+};
+
+// ---------------------------------------------------------------- layers
+TR.activeLayerId = function () {
+    var r = new ActionReference();
+    r.putProperty(TR.c("Prpr"), TR.c("LyrI"));
+    r.putEnumerated(TR.c("Lyr "), TR.c("Ordn"), TR.c("Trgt"));
+    return executeActionGet(r).getInteger(TR.c("LyrI"));
+};
+
+// Bounds of a layer/group by id: {withFx:[l,t,r,b], noFx:[l,t,r,b]}
+TR.boundsById = function (id) {
+    var r = new ActionReference();
+    r.putIdentifier(TR.c("Lyr "), id);
+    var d = executeActionGet(r);
+    var rect = function (key) {
+        if (!d.hasKey(TR.s(key))) return null;
+        var b = d.getObjectValue(TR.s(key));
+        return [b.getUnitDoubleValue(TR.c("Left")), b.getUnitDoubleValue(TR.c("Top ")), b.getUnitDoubleValue(TR.c("Rght")), b.getUnitDoubleValue(TR.c("Btom"))];
+    };
+    return { withFx: rect("bounds"), noFx: rect("boundsNoEffects") };
+};
+
+TR.addGroup = function (parent, name) {
+    var g = parent.layerSets.add();
+    g.name = name;
+    return g;
+};
+
+// Point text layer. x,y = baseline origin in px. Returns the ArtLayer.
+TR.addText = function (parent, name, contents, psFont, sizePx, x, y, colorHex) {
+    var L = parent.artLayers.add();
+    L.kind = LayerKind.TEXT;
+    L.name = name;
+    var ti = L.textItem;
+    ti.kind = TextType.POINTTEXT;
+    ti.contents = contents;
+    ti.font = psFont;
+    ti.size = new UnitValue(sizePx, "px");
+    ti.antiAliasMethod = AntiAlias.SMOOTH;
+    ti.color = TR.solid(colorHex || "#FFFFFF");
+    ti.position = [new UnitValue(x, "px"), new UnitValue(y, "px")];
+    return L;
+};
+
+// Vector shape layer (rounded rectangle or ellipse) created inside `parent`, above the active layer.
+// kind: "rect" | "ellipse"; radius only for rect.
+TR.addShape = function (parent, name, kind, l, t, r, b, radius, colorHex) {
+    var doc = app.activeDocument;
+    // make the new layer land inside parent: select a child or the group itself
+    if (parent.layers && parent.layers.length > 0) doc.activeLayer = parent.layers[0];
+    else doc.activeLayer = parent;
+    var d = new ActionDescriptor();
+    var ref = new ActionReference();
+    ref.putClass(TR.s("contentLayer"));
+    d.putReference(TR.c("null"), ref);
+    var cl = new ActionDescriptor();
+    var fill = new ActionDescriptor();
+    fill.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(colorHex || "#000000"));
+    cl.putObject(TR.c("Type"), TR.s("solidColorLayer"), fill);
+    var sh = new ActionDescriptor();
+    sh.putUnitDouble(TR.c("Top "), TR.c("#Pxl"), t);
+    sh.putUnitDouble(TR.c("Left"), TR.c("#Pxl"), l);
+    sh.putUnitDouble(TR.c("Btom"), TR.c("#Pxl"), b);
+    sh.putUnitDouble(TR.c("Rght"), TR.c("#Pxl"), r);
+    if (kind === "ellipse") {
+        cl.putObject(TR.c("Shp "), TR.c("Elps"), sh);
+    } else {
+        var rad = Math.max(0, Math.min(radius || 0, (r - l) / 2, (b - t) / 2));
+        sh.putUnitDouble(TR.c("Rds "), TR.c("#Pxl"), rad);
+        cl.putObject(TR.c("Shp "), TR.c("Rctn"), sh);
+    }
+    d.putObject(TR.c("Usng"), TR.s("contentLayer"), cl);
+    executeAction(TR.c("Mk  "), d, TR.NO);
+    var L = doc.activeLayer;
+    L.name = name;
+    // make sure it sits inside parent
+    if (L.parent !== parent) L.move(parent, ElementPlacement.INSIDE);
+    return L;
+};
+
+TR.savePNG = function (doc, path) {
+    var opts = new PNGSaveOptions();
+    opts.compression = 6;
+    opts.interlaced = false;
+    doc.saveAs(new File(path), opts, true, Extension.LOWERCASE);
+};
+
+TR.savePSD = function (doc, path) {
+    var opts = new PhotoshopSaveOptions();
+    opts.layers = true;
+    opts.embedColorProfile = true;
+    opts.alphaChannels = true;
+    doc.saveAs(new File(path), opts, false, Extension.LOWERCASE);
+};
+
+TR.fontExists = function (psName) {
+    try { var f = app.fonts.getByName(psName); return !!f; } catch (e) { return false; }
+};

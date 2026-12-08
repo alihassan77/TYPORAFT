@@ -1,0 +1,30 @@
+{
+ "description": "ATLANTIS EMPIRE: aqua->blue top word, yellow main word with orange extrude, blue ring + thick white ring, gloss",
+ "source": "Special Meta/ATLANTIS EMPIRE/ATLANTIS_EMPIRE-Title 2.psd > Group 754",
+ "lineGap": -6,
+ "tracking": -2,
+ "lines": [
+  {"style": "top", "size": 100},
+  {"style": "main", "size": 85}
+ ],
+ "bounce": {"pattern": "alternate", "rotate": 3, "lift": 3},
+ "styles": {
+  "top": {
+   "gradient": {"stops": [["#41f1ff", 7], ["#0074e0", 100]], "angle": -90, "scale": 118},
+   "rim": {"color": "#aef6ff", "opacity": 72, "angle": 109, "distance": 3, "size": 6},
+   "depth": {"distance": 12, "bands": [{"color": "#3a2fc0", "until": 100}]},
+   "gloss": {"opacity": 30}
+  },
+  "main": {
+   "gradient": {"stops": [["#fffa48", 0], ["#ffc000", 100]], "angle": 90, "scale": 118},
+   "rim": {"color": "#ffef44", "opacity": 84, "angle": 109, "distance": 4, "size": 4},
+   "depth": {"distance": 12, "bands": [{"color": "#f07a1a", "until": 60}, {"color": "#c0401a", "until": 100}]},
+   "gloss": {"opacity": 25}
+  }
+ },
+ "plate": {
+  "strokes": [{"size": 14, "color": "#1b77d7"}, {"size": 18, "color": "#ffffff"}],
+  "shadow": {"color": "#26104d", "opacity": 61, "distance": 6, "size": 13, "spread": 1},
+  "body": {"color": "#1b77d7", "radius": 30, "insetX": 10, "insetY": 8}
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "description": "1+1 OFFER (Mothers Day / Generic offer): pink candy numbers, golden word, thin dark-red outline, white sticker plate",
+ "source": "Hexa Offer Bundles/1+1 Offer/*/LOGO > Group 2",
+ "lineGap": -2,
+ "tracking": 4,
+ "lines": [
+  {"style": "top", "size": 125, "bounce": {"pattern": "alternate", "rotate": 5, "lift": 0, "scale": 12}},
+  {"style": "main", "size": 100}
+ ],
+ "styles": {
+  "top": {
+   "gradients": [{"stops": [["#fd327e", 0], ["#ffa8c8", 99]], "angle": 90, "scale": 118},
+                 {"stops": [["#f83d7a", 0], ["#ffbbd7", 99]], "angle": 90, "scale": 110, "opacity": 60}],
+   "rims": [{"color": "#ffffff", "angle": 87, "distance": 3, "spread": 47, "size": 2}],
+   "shade": {"color": "#be003e", "opacity": 40, "angle": -111, "distance": 2, "spread": 79, "size": 4},
+   "depth": {"distance": 4, "steps": 1, "grow": 4, "bands": [{"color": "#9d0c39", "until": 100}]},
+   "shadow": {"color": "#612187", "opacity": 80, "distance": 11, "size": 21, "spread": 29}
+  },
+  "main": {
+   "gradient": {"stops": [["#ffa200", 0], ["#ffe200", 100]], "angle": 90, "scale": 110},
+   "rims": [{"color": "#ffffff", "angle": 87, "distance": 3, "spread": 47, "size": 2}],
+   "depth": {"distance": 4, "steps": 1, "grow": 4, "bands": [{"color": "#c4432d", "until": 100}]},
+   "outline": [{"size": 3, "color": "#7b0b08"}],
+   "shadow": {"color": "#2a1150", "opacity": 71, "distance": 6, "size": 10, "spread": 9}
+  }
+ },
+ "plate": {
+  "strokes": [{"size": 22, "color": "#ffffff"}],
+  "shadow": {"color": "#afa7c6", "opacity": 100, "angle": 80, "distance": 7, "size": 0},
+  "body": {"color": "#ffffff", "radius": 35, "insetX": 6, "insetY": 4}
+ }
+}

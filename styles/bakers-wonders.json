@@ -1,0 +1,180 @@
+{
+ "description": "LAND of WONDERS (BakersShop): yellow top word, yellow->cyan main word, deep blue extrude, white 'of', purple plate + white ring",
+ "source": "Special Meta/BakersShop/BakersShop.psd > Artboard 2 copy/Title",
+ "lineGap": -12,
+ "tracking": -3,
+ "lines": [
+  {
+   "style": "top",
+   "size": 82
+  },
+  {
+   "style": "connector",
+   "size": 40,
+   "onTop": true
+  },
+  {
+   "style": "main",
+   "size": 100,
+   "bounce": {
+    "pattern": "ends",
+    "rotate": 3,
+    "lift": 3,
+    "scale": 18
+   }
+  }
+ ],
+ "styles": {
+  "top": {
+   "gradient": {
+    "stops": [
+     [
+      "#ffa800",
+      0
+     ],
+     [
+      "#ffde00",
+      74
+     ]
+    ],
+    "angle": 90,
+    "scale": 118
+   },
+   "rim": {
+    "color": "#fff7c1",
+    "angle": 127,
+    "distance": 4,
+    "spread": 4,
+    "size": 0
+   },
+   "depth": {
+    "distance": 16,
+    "steps": 6,
+    "grow": 2,
+    "bands": [
+     {
+      "color": "#e07a00",
+      "until": 45
+     },
+     {
+      "color": "#943b00",
+      "until": 100
+     }
+    ]
+   },
+   "bounce": {
+    "pattern": "alternate",
+    "rotate": 2,
+    "lift": 2
+   }
+  },
+  "connector": {
+   "gradient": {
+    "stops": [
+     [
+      "#ffffff",
+      0
+     ],
+     [
+      "#c9eaff",
+      100
+     ]
+    ],
+    "angle": -90
+   },
+   "depth": {
+    "distance": 8,
+    "steps": 2,
+    "grow": 0,
+    "bands": [
+     {
+      "color": "#56aed7",
+      "until": 50
+     },
+     {
+      "color": "#5e37cf",
+      "until": 100
+     }
+    ]
+   },
+   "outline": [
+    {
+     "size": 2,
+     "color": "#4d29b5"
+    }
+   ],
+   "shadow": {
+    "color": "#401a67",
+    "opacity": 100,
+    "distance": 7,
+    "size": 24
+   }
+  },
+  "main": {
+   "gradient": {
+    "stops": [
+     [
+      "#fcff45",
+      0
+     ],
+     [
+      "#00b3ff",
+      100
+     ]
+    ],
+    "angle": -90,
+    "scale": 118
+   },
+   "rim": {
+    "color": "#fff9d5",
+    "angle": 123,
+    "distance": 4,
+    "spread": 4,
+    "size": 0
+   },
+   "depth": {
+    "distance": 32,
+    "steps": 10,
+    "grow": 2,
+    "bands": [
+     {
+      "color": "#2f6aa8",
+      "until": 25
+     },
+     {
+      "color": "#28508f",
+      "until": 60
+     },
+     {
+      "color": "#1f3a74",
+      "until": 100
+     }
+    ]
+   }
+  }
+ },
+ "plate": {
+  "strokes": [
+   {
+    "size": 9,
+    "color": "#4a2a93"
+   },
+   {
+    "size": 16,
+    "color": "#ffffff"
+   }
+  ],
+  "shadow": {
+   "color": "#401a67",
+   "opacity": 35,
+   "distance": 8,
+   "size": 18
+  },
+  "body": {
+   "color": "#4a2a93",
+   "radius": 30,
+   "insetX": 10,
+   "insetY": 8
+  }
+ }
+}

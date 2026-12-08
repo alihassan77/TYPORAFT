@@ -1,0 +1,118 @@
+{
+ "description": "Hexa house style (stylized headers sheet: HEXA LEAGUES, WEEKLY QUEST, PIGGY BANK): gold top word, lilac-white second word, purple extrude, purple ring + white ring",
+ "source": "Meta Flows/Special Meta/BUNNYS ATELIER/Title-Learning.psd > stylized headers (+ BUNNYS ATELIER Group 775)",
+ "lineGap": -5,
+ "tracking": -1,
+ "lines": [
+  {
+   "style": "gold",
+   "size": 100
+  },
+  {
+   "style": "lilac",
+   "size": 78
+  }
+ ],
+ "bounce": {
+  "pattern": "alternate",
+  "rotate": 2,
+  "lift": 2
+ },
+ "styles": {
+  "gold": {
+   "gradient": {
+    "stops": [
+     [
+      "#ffd41e",
+      0
+     ],
+     [
+      "#ff8e33",
+      100
+     ]
+    ],
+    "angle": -90,
+    "scale": 118
+   },
+   "rim": {
+    "color": "#fff3c0",
+    "opacity": 90,
+    "angle": 90,
+    "distance": 3,
+    "size": 1
+   },
+   "depth": {
+    "distance": 10,
+    "bands": [
+     {
+      "color": "#e0661a",
+      "until": 45
+     },
+     {
+      "color": "#7a2a8c",
+      "until": 100
+     }
+    ]
+   }
+  },
+  "lilac": {
+   "gradient": {
+    "stops": [
+     [
+      "#ffffff",
+      0
+     ],
+     [
+      "#d8c8ff",
+      100
+     ]
+    ],
+    "angle": -90,
+    "scale": 118
+   },
+   "rim": {
+    "color": "#ffffff",
+    "angle": 90,
+    "distance": 3,
+    "size": 0
+   },
+   "depth": {
+    "distance": 10,
+    "bands": [
+     {
+      "color": "#9b7ae0",
+      "until": 45
+     },
+     {
+      "color": "#4b1a8f",
+      "until": 100
+     }
+    ]
+   }
+  }
+ },
+ "plate": {
+  "strokes": [
+   {
+    "size": 13,
+    "color": "#390893"
+   },
+   {
+    "size": 18,
+    "color": "#ffffff"
+   }
+  ],
+  "shadow": {
+   "color": "#38056c",
+   "opacity": 60,
+   "distance": 4,
+   "size": 8
+  },
+  "body": {
+   "color": "#390893",
+   "radius": 30,
+   "insetX": 10,
+   "insetY": 8
+  }
+ }
+}

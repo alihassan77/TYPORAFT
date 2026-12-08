@@ -1,0 +1,35 @@
+{
+ "description": "RIBBONS & BELLS (BakersShop Artboard 1): coral-red top word, gold main word, lilac '&', navy ring + white ring",
+ "source": "Special Meta/BakersShop/BakersShop.psd > Artboard 1/Group 751",
+ "lineGap": -2,
+ "tracking": -1,
+ "lines": [
+  {"style": "top", "size": 78},
+  {"style": "connector", "size": 50, "onTop": true},
+  {"style": "main", "size": 100}
+ ],
+ "styles": {
+  "top": {
+   "gradient": {"stops": [["#ff6a6a", 0], ["#e8264f", 100]], "angle": 90, "scale": 100},
+   "rim": {"color": "#ffcbdd", "angle": 90, "distance": 3, "size": 0},
+   "depth": {"distance": 10, "bands": [{"color": "#a10036", "until": 100}]},
+   "shadow": {"color": "#080d33", "opacity": 71, "distance": 4, "size": 5}
+  },
+  "connector": {
+   "gradient": {"stops": [["#dcd6ff", 0], ["#ffffff", 100]], "angle": 90},
+   "depth": {"distance": 7, "steps": 2, "bands": [{"color": "#5865c4", "until": 100}]},
+   "outline": [{"size": 3, "color": "#181f53"}],
+   "shadow": {"color": "#080d33", "opacity": 55, "distance": 8, "size": 7}
+  },
+  "main": {
+   "gradient": {"stops": [["#ffe95c", 0], ["#ffb300", 100]], "angle": 90, "scale": 100},
+   "rim": {"color": "#fff6c8", "angle": 90, "distance": 3, "size": 0},
+   "depth": {"distance": 12, "bands": [{"color": "#e88a00", "until": 50}, {"color": "#b85a00", "until": 100}]}
+  }
+ },
+ "plate": {
+  "strokes": [{"size": 9, "color": "#2b347a"}, {"size": 13, "color": "#ffffff"}],
+  "shadow": {"color": "#080d33", "opacity": 40, "distance": 6, "size": 12},
+  "body": {"color": "#2b347a", "radius": 30, "insetX": 10, "insetY": 8}
+ }
+}
