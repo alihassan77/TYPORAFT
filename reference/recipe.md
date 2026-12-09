@@ -8,6 +8,7 @@ Sources studied (Box > UI_UX & ART > UI UX team - Data backup > HexaSort):
 - `Hexa Offer Bundles/1+1 Offer/1+1 Mothers Day`, `.../Generic` – 1+1 OFFER
 - `Hexa Offer Bundles/1+2 Offer/4thJuly/4th July.psd` – FREEDOM BONUS
 - `BattlePass/Themes/Christmas Pass/Revamp/title.psb` – SKI Summit (589×321, made at its in-game size)
+- `Ski_Summit-2.psd` – a TYPORAFT build of the PopZoe look, fixed by hand to match the reference (taught the lit plate, edge, face copy, sparkles)
 
 All of them use **Lilita One** (`LilitaOne`) and have a cap height of about 100 px, so their pixel values below read almost 1:1 as % of cap.
 
@@ -29,6 +30,11 @@ All of them use **Lilita One** (`LilitaOne`) and have a cap height of about 100 
 | **Rim light** | Inner Shadow in a light tint of the face colour, 72–100 %, angle 87–127°, distance 2–4, size 0–6, choke 0–47 | `rim` / `rims` |
 | Shade | 2nd inner shadow, darker, angle −75…−111 (from below), 40–80 % | `shade` |
 | Gloss | Clipped ellipses/shapes at 50–70 % opacity on the top of the letters (Atlantis) | `gloss` |
+| **Lit plate rings** | Ski Summit 2: each ring is a **gradient stroke**, angle 90, dark bottom → light top, scale 10–15 % (a light top half, a dark bottom half). Inner ring 8 px `#0031A3 → #41B6FB`, outer ring 6 px `#2A6BD8 → #CCFFFF` (the near-white top = the plate highlight) | `strokes[].stops` sampled from the reference (or `plate.lit`); only when the reference shows it |
+| Sticker edge | Ski Summit 2: 2 px **inside** stroke `#0A569C` on the group holding everything, so it runs round the finished sticker incl. its bottom thickness | `plate.edge` (default on) |
+| Body gradient | Ski Summit 2: body `#0258BC` bottom → `#3BAEF5` top, tall (top 18 % below the letter tops), outside the inner ring group so only the outer ring goes round it | `body.stops`, `insetTop`, `level: "outer"`, `follow` |
+| **Contact shadow** | Ski Summit 2: each word duplicated as a smart object **above** the plate group, with a drop shadow `#001A55`, 3 px down, size 5, falling on the rings. The live tree below only gives the plate its silhouette. A shadow inside the plate group can't do it (it only makes the rings grow) | `faceCopy` (default on): a live-text FACE COPY instead of smart objects |
+| Sparkles | Ski Summit 2: 3–12 white ellipses per letter, 2–8 px, **Overlay**, soft mask, above the text layer | `sparkles` (only when the reference shows them) |
 | Props | SKI Summit: goggles and a snowboard as smart objects resting on the title, with contact shadows (vector shapes, 60 %) clipped onto the title group | not generated, added by hand (see below) |
 
 ## Layout habits
@@ -53,7 +59,16 @@ These are in the source titles but TYPORAFT does not make them:
 
 - The plate ring is a dark, saturated version of the event colour (purple #390893–#4a2a93, navy #2b347a, blue #1b77d7). The white ring is always pure #ffffff.
 - The extrude is the face hue made darker and more saturated (yellow → orange → brown; cyan → blue → navy). Deep extrudes go darker the farther they are from the face.
-- The rim is a pale tint of the face (#fff7c1 on yellow, #aef6ff on cyan, #ffcbdd on pink).
+- The rim is a pale tint of the face (#fff7c1 on yellow, #aef6ff on cyan, #ffcbdd on pink). Ski Summit 2: rims in **Overlay** mode (white 77 % on yellow, `#D5FFFF` on blue, choke 86–91, size 4–5.5 % of cap) keep the face saturated; a Normal-mode pale rim washes it out. Overlay is now the default (`"blend": "normal"` for the old look).
+- Pop/sticker faces: **2-stop gradients** (light top → saturated bottom) read cleaner than many stops. Don't let a warm face end in red unless the reference does.
+- Two-tone titles: the lighter word gets the deeper bottom colour (`#2F9EFF`) and a **shorter, darker extrude** (3 steps, 8.5 % of cap) than the warm word (4 steps, 10.8 %), so it doesn't fade into a light plate.
+
+## Lessons from hand fixes (Ski Summit 2)
+
+- A body gradient that doesn't match its ring shows as a second colour inside the plate. The body copies its ring's gradient, aligned to the ring, and stays flat when the ring is flat.
+- Check every reference for: lit ring gradients, a thin dark edge round the sticker, a dark contact shadow under the letters, sparkles, and how tall the plate body is between letters. These were the gaps between a first build and the reference.
+- The plate body must follow the letters: a flat bar shows above short letters ("umm" between "S" and "it"). `body.follow` splits it by letter height.
+- Keep the PSD clean: no empty groups, no empty pixel layers, no copies of the reference inside smart objects.
 
 ## Presets in `styles/`
 
@@ -67,5 +82,5 @@ These are in the source titles but TYPORAFT does not make them:
 | `freedom-ribbon` | pale blue + gold, hard red extrude + red outline, **no plate** (sits on a ribbon) |
 | `hexa-house` | gold + lilac, purple extrude, purple ring + white ring (the stylized headers sheet) |
 | `brand-brass` | cream-to-brass face, dark bronze extrude, charcoal plate with a brass ring (the TYPORAFT / TYVO brand look) |
-| `two-tone-pop` | one line, two words in two colour schemes (yellow-orange + cyan-blue), inside edge + pale inner line, own extrude per word, blue plate with a dark blue edge (PopZoe look) |
+| `two-tone-pop` | one line, two words in two colour schemes (yellow-orange + blue), Overlay rims, sparkles, own extrude per word, lit blue gradient rings, tall gradient body, contact shadow (PopZoe look, tuned by hand in Ski Summit 2) |
 | `ski-summit` | cyan top word + cream/pink bottom word, **perspective** extrude toward one vanishing point, bottom-edge line shade, nested navy + white rings, plate body only between the lines |

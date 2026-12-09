@@ -31,14 +31,16 @@ You get `<TITLE>.psd` (1024 x 1024, transparent; ask for the reference size or e
 ## What's inside the PSD
 ```
 REFERENCE (hidden)
-TITLE <name>            plate: dark ring + white ring + soft shadow
-  <line>                word outline + shadow
-    FACES               3D extrude (stacked drop shadows)
-      <letter> group    live text: gradient, rim light, shade (+ gloss shape)
-    DEPTH               perspective extrude: text copies pushed back to one point (some styles)
-  PLATE BODY            rounded shapes filling the gaps behind the letters
+TITLE <name>              thin dark edge round the whole sticker
+  FACE COPY               the letters you see, with a contact shadow on the plate
+    <line> > FACES > <letter> group   live text: gradient, rim light (+ sparkles, gloss)
+  PLATE                   rings (lit light-top / dark-bottom when the reference is), plate thickness, soft shadow
+    PLATE BODY            rounded shapes filling the gaps, following the letter heights
+    <line>                base copy of the letters (plain fill): gives the plate its shape
+      FACES               3D extrude (stacked drop shadows)
+      DEPTH               perspective extrude: text copies pushed back to one point (some styles)
 ```
-- Change a letter: edit its text layer. Its styles stay on.
+- Change a letter: edit its text layer in FACE COPY **and** the base copy in PLATE (or rebuild). Its styles stay on.
 - Change a colour: double-click the effect on the letter or group.
 - Restyle every letter at once: Copy Layer Style from one letter, select the others, Paste Layer Style.
 

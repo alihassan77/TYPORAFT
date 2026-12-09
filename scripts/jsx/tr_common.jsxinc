@@ -119,11 +119,38 @@ TR.contour = function (name) {
 };
 TR.linearContour = function () { return TR.contour("linear"); };
 
+// Gradient descriptor from stops [{color, location 0-100, opacity}]
+TR.gradient = function (stops) {
+    var g = new ActionDescriptor();
+    g.putString(TR.c("Nm  "), "Custom");
+    g.putEnumerated(TR.c("GrdF"), TR.c("GrdF"), TR.c("CstS"));
+    g.putDouble(TR.c("Intr"), 4096);
+    stops = stops || [{ color: "#FFFFFF", location: 0 }, { color: "#000000", location: 100 }];
+    var cl = new ActionList(), tl = new ActionList();
+    for (var k = 0; k < stops.length; k++) {
+        var st = new ActionDescriptor();
+        st.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(stops[k].color));
+        st.putEnumerated(TR.c("Type"), TR.c("Clry"), TR.c("UsrS"));
+        st.putInteger(TR.c("Lctn"), Math.round(TR.num(stops[k].location, 0) * 40.96));
+        st.putInteger(TR.c("Mdpn"), 50);
+        cl.putObject(TR.c("Clrt"), st);
+        var tr = new ActionDescriptor();
+        tr.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), TR.num(stops[k].opacity, 100));
+        tr.putInteger(TR.c("Lctn"), Math.round(TR.num(stops[k].location, 0) * 40.96));
+        tr.putInteger(TR.c("Mdpn"), 50);
+        tl.putObject(TR.c("TrnS"), tr);
+    }
+    g.putList(TR.c("Clrs"), cl);
+    g.putList(TR.c("Trns"), tl);
+    return g;
+};
+
 // ---------------------------------------------------------------- layer effects (multi-FX aware)
 // Effect objects (all sizes already in PIXELS):
-//   {type:"gradientOverlay", stops:[{color,location,opacity}], angle, scale, blend, opacity}
+//   {type:"gradientOverlay", stops:[{color,location,opacity}], angle, scale, blend, opacity, offsetX, offsetY (% of the layer)}
 //   {type:"colorOverlay", color, blend, opacity}
 //   {type:"stroke", size, color, position:"outside|inside|center", opacity, blend}
+//      + stops, angle, scale -> gradient stroke (lit plate rings: dark bottom, light top, short blend)
 //   {type:"dropShadow"|"innerShadow", color, opacity, angle, distance, spread, size, blend, contour:"linear|halfRound"}
 //   {type:"innerGlow"|"outerGlow", color, opacity, spread, size, blend}
 // Several effects of the same type are allowed (Photoshop stacks them; the FIRST one in the list is drawn on top).
@@ -144,27 +171,7 @@ TR.effectDescriptor = function (e) {
         case "gradientOverlay":
             d.putEnumerated(TR.c("Md  "), TR.c("BlnM"), TR.blend(e.blend || "normal"));
             d.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), opacity);
-            var g = new ActionDescriptor();
-            g.putString(TR.c("Nm  "), "Custom");
-            g.putEnumerated(TR.c("GrdF"), TR.c("GrdF"), TR.c("CstS"));
-            g.putDouble(TR.c("Intr"), 4096);
-            var stops = e.stops || [{ color: "#FFFFFF", location: 0 }, { color: "#000000", location: 100 }];
-            var cl = new ActionList(), tl = new ActionList();
-            for (var k = 0; k < stops.length; k++) {
-                var st = new ActionDescriptor();
-                st.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(stops[k].color));
-                st.putEnumerated(TR.c("Type"), TR.c("Clry"), TR.c("UsrS"));
-                st.putInteger(TR.c("Lctn"), Math.round(TR.num(stops[k].location, 0) * 40.96));
-                st.putInteger(TR.c("Mdpn"), 50);
-                cl.putObject(TR.c("Clrt"), st);
-                var tr = new ActionDescriptor();
-                tr.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), TR.num(stops[k].opacity, 100));
-                tr.putInteger(TR.c("Lctn"), Math.round(TR.num(stops[k].location, 0) * 40.96));
-                tr.putInteger(TR.c("Mdpn"), 50);
-                tl.putObject(TR.c("TrnS"), tr);
-            }
-            g.putList(TR.c("Clrs"), cl);
-            g.putList(TR.c("Trns"), tl);
+            var g = TR.gradient(e.stops);
             d.putObject(TR.c("Grad"), TR.c("Grdn"), g);
             d.putUnitDouble(TR.c("Angl"), TR.c("#Ang"), TR.num(e.angle, -90));
             d.putEnumerated(TR.c("Type"), TR.c("GrdT"), TR.c("Lnr "));
@@ -172,19 +179,32 @@ TR.effectDescriptor = function (e) {
             d.putBoolean(TR.c("Algn"), true);
             d.putUnitDouble(TR.c("Scl "), TR.c("#Prc"), TR.num(e.scale, 100));
             var off = new ActionDescriptor();
-            off.putUnitDouble(TR.c("Hrzn"), TR.c("#Prc"), 0);
-            off.putUnitDouble(TR.c("Vrtc"), TR.c("#Prc"), 0);
+            off.putUnitDouble(TR.c("Hrzn"), TR.c("#Prc"), TR.num(e.offsetX, 0));
+            off.putUnitDouble(TR.c("Vrtc"), TR.c("#Prc"), TR.num(e.offsetY, 0));
             d.putObject(TR.c("Ofst"), TR.c("Pnt "), off);
             return { key: "GrFl", multi: "gradientFillMulti", d: d };
 
         case "stroke":
             var pos = { outside: "OutF", inside: "InsF", center: "CtrF" }[String(e.position || "outside")] || "OutF";
             d.putEnumerated(TR.c("Styl"), TR.c("FStl"), TR.c(pos));
-            d.putEnumerated(TR.c("PntT"), TR.c("FrFl"), TR.c("SClr"));
+            d.putEnumerated(TR.c("PntT"), TR.c("FrFl"), TR.c(e.stops ? "GrFl" : "SClr"));
             d.putEnumerated(TR.c("Md  "), TR.c("BlnM"), TR.blend(e.blend || "normal"));
             d.putUnitDouble(TR.c("Opct"), TR.c("#Prc"), opacity);
             d.putUnitDouble(TR.c("Sz  "), TR.c("#Pxl"), Math.max(1, Math.round(TR.num(e.size, 3))));
             d.putObject(TR.c("Clr "), TR.c("RGBC"), TR.rgb(e.color || "#000000"));
+            if (e.stops) {
+                d.putObject(TR.c("Grad"), TR.c("Grdn"), TR.gradient(e.stops));
+                d.putUnitDouble(TR.c("Angl"), TR.c("#Ang"), TR.num(e.angle, 90));
+                d.putEnumerated(TR.c("Type"), TR.c("GrdT"), TR.c("Lnr "));
+                d.putBoolean(TR.c("Rvrs"), false);
+                d.putBoolean(TR.c("Dthr"), false);
+                d.putUnitDouble(TR.c("Scl "), TR.c("#Prc"), TR.num(e.scale, 100));
+                d.putBoolean(TR.c("Algn"), true);
+                var so = new ActionDescriptor();
+                so.putUnitDouble(TR.c("Hrzn"), TR.c("#Prc"), 0);
+                so.putUnitDouble(TR.c("Vrtc"), TR.c("#Prc"), 0);
+                d.putObject(TR.c("Ofst"), TR.c("Pnt "), so);
+            }
             d.putBoolean(TR.s("overprint"), false);
             return { key: "FrFX", multi: "frameFXMulti", d: d };
 
@@ -264,10 +284,17 @@ TR.setEffectsOnActive = function (effects) {
     executeAction(TR.c("setd"), d, TR.NO);
 };
 
+// Applies effects to one layer by its id. (Targeting "the active layer" can hit several selected layers at once,
+// which put the face copy's contact shadow on the base copy too.)
 TR.setEffects = function (layer, effects) {
     if (!effects || effects.length === 0) return;
-    app.activeDocument.activeLayer = layer;
-    TR.setEffectsOnActive(effects);
+    var d = new ActionDescriptor();
+    var r = new ActionReference();
+    r.putProperty(TR.c("Prpr"), TR.c("Lefx"));
+    r.putIdentifier(TR.c("Lyr "), layer.id);
+    d.putReference(TR.c("null"), r);
+    d.putObject(TR.c("T   "), TR.c("Lefx"), TR.buildEffects(effects));
+    executeAction(TR.c("setd"), d, TR.NO);
 };
 
 // ---------------------------------------------------------------- layers
@@ -347,6 +374,20 @@ TR.addShape = function (parent, name, kind, l, t, r, b, radius, colorHex) {
     // make sure it sits inside parent
     if (L.parent !== parent) L.move(parent, ElementPlacement.INSIDE);
     return L;
+};
+
+// Soft edge on a shape layer (vector mask feather, px). Used for sparkles.
+TR.featherVectorMask = function (layer, px) {
+    try {
+        app.activeDocument.activeLayer = layer;
+        var d = new ActionDescriptor(), r = new ActionReference();
+        r.putEnumerated(TR.c("Lyr "), TR.c("Ordn"), TR.c("Trgt"));
+        d.putReference(TR.c("null"), r);
+        var v = new ActionDescriptor();
+        v.putUnitDouble(TR.s("vectorMaskFeather"), TR.c("#Pxl"), px);
+        d.putObject(TR.c("T   "), TR.c("Lyr "), v);
+        executeAction(TR.c("setd"), d, TR.NO);
+    } catch (e) { }
 };
 
 TR.savePNG = function (doc, path) {

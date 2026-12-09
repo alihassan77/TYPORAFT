@@ -47,7 +47,7 @@ def font_info(path):
     cap = getattr(f["OS/2"], "sCapHeight", 0) or 0
     if not cap and ord("H") in cmap:
         bp = BoundsPen(gs); gs[cmap[ord("H")]].draw(bp); cap = bp.bounds[3]
-    return {"font": f, "ps": ps, "family": name.getDebugName(1), "full": name.getDebugName(4) or ps,
+    return {"font": f, "path": path, "ps": ps, "family": name.getDebugName(1), "full": name.getDebugName(4) or ps,
             "upm": upm, "cap": cap or upm * 0.7, "gs": gs, "cmap": cmap, "hmtx": f["hmtx"]}
 
 
@@ -132,6 +132,26 @@ def hexc(c):
     return c if str(c).startswith("#") else "#" + str(c)
 
 
+def mix(c1, c2, t):
+    a, b = hexc(c1).lstrip("#"), hexc(c2).lstrip("#")
+    a = [int(a[i:i + 2], 16) for i in (0, 2, 4)]; b = [int(b[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#%02X%02X%02X" % tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def darken(c, t):
+    return mix(c, "#000000", t)
+
+
+def lighten(c, t):
+    return mix(c, "#FFFFFF", t)
+
+
+def luma(c):
+    c = hexc(c).lstrip("#")
+    r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
 def stops(lst):
     out = []
     for s in lst:
@@ -147,7 +167,7 @@ def face_effects(st):
     for r in st.get("rims", []) + ([st["rim"]] if st.get("rim") else []):
         fx.append({"type": "innerShadow", "color": hexc(r.get("color", "#ffffff")), "opacity": r.get("opacity", 100),
                    "angle": r.get("angle", 90), "distance": r.get("distance", 4), "size": r.get("size", 0),
-                   "spread": r.get("spread", 0), "blend": r.get("blend", "normal"), "contour": r.get("contour", "linear")})
+                   "spread": r.get("spread", 0), "blend": r.get("blend", "overlay"), "contour": r.get("contour", "linear")})
     if st.get("shade"):
         r = st["shade"]
         fx.append({"type": "innerShadow", "color": hexc(r["color"]), "opacity": r.get("opacity", 60),
@@ -205,9 +225,11 @@ def perspective_depth(st):
             "vanish": d.get("vanish", {})}
 
 
-def line_effects(st):
+def line_effects(st, part="full"):
+    """part: "full" (no face copy), "base" (silhouette under the plate: outline + soft shadow),
+    "copy" (face copy above the plate: lineShade + outline; the contact shadow is added by make_job)."""
     fx = []
-    if st.get("lineShade"):  # inner shadow from below on the whole line (face + depth): dark bottom edge
+    if st.get("lineShade") and part != "base":  # inner shadow from below on the whole line (face + depth): dark bottom edge
         r = st["lineShade"]
         fx.append({"type": "innerShadow", "color": hexc(r["color"]), "opacity": r.get("opacity", 45),
                    "angle": r.get("angle", -95), "distance": r.get("distance", 3), "size": r.get("size", 4),
@@ -215,21 +237,98 @@ def line_effects(st):
     for s in st.get("outline", []):
         fx.append({"type": "stroke", "size": s.get("size", 3), "color": hexc(s["color"]), "opacity": s.get("opacity", 100),
                    "position": s.get("position", "outside")})
-    for sh in ([st["shadow"]] if isinstance(st.get("shadow"), dict) else st.get("shadow", []) or []):
+    for sh in ([] if part == "copy" else [st["shadow"]] if isinstance(st.get("shadow"), dict) else st.get("shadow", []) or []):
         fx.append({"type": "dropShadow", "color": hexc(sh.get("color", "#000000")), "opacity": sh.get("opacity", 60),
                    "angle": sh.get("angle", 90), "distance": sh.get("distance", 6), "size": sh.get("size", 12),
                    "spread": sh.get("spread", 0), "blend": sh.get("blend", "normal")})
     return fx
 
 
+def ring_stroke(s, size, lit):
+    """One plate ring stroke. Lit (learned from Ski Summit 2, only when the reference shows it): a gradient stroke,
+    dark at the bottom and light at the top with a short blend (scale 10-15 %), so the plate reads as lit from above.
+    Set by `stops` on the stroke (colours sampled from the reference) or `plate.lit` (colours made from `color`)."""
+    e = {"type": "stroke", "size": size, "color": hexc(s["color"]), "opacity": s.get("opacity", 100)}
+    if s.get("stops"):
+        e.update({"stops": stops(s["stops"]), "angle": s.get("angle", 90), "scale": s.get("scale", 15)})
+    elif lit is not None and luma(s["color"]) < WHITE:  # white rings stay pure white (team rule)
+        e.update({"stops": [{"color": darken(s["color"], lit.get("dark", 0.25)), "location": 0, "opacity": 100},
+                            {"color": lighten(s["color"], lit.get("light", 0.12)), "location": 100, "opacity": 100}],
+                  "angle": 90, "scale": s.get("scale", lit.get("scale", 15))})
+    return e
+
+
+WHITE = 235  # luma above this counts as a white ring/body: no automatic lighting or edge
+
+
+def plate_lit(p):
+    """Automatic ring lighting: off unless the style asks for it (`"lit": true` or {dark, light, scale})."""
+    lit = p.get("lit", False)
+    if not lit:
+        return None
+    return lit if isinstance(lit, dict) else {}
+
+
+def plate_edge(p):
+    """Thin INSIDE stroke on the whole finished sticker (plate + thickness), default on when there is a plate."""
+    e = p.get("edge", True)
+    if e is False or not p.get("strokes"):
+        return None
+    if not isinstance(e, dict) and luma(max(p["strokes"], key=lambda s: s["size"])["color"]) >= WHITE:
+        return None  # a white outer ring is the sticker edge already
+    e = e if isinstance(e, dict) else {}
+    darkest = min((s["color"] for s in p["strokes"]), key=luma)
+    return {"type": "stroke", "position": "inside", "size": e.get("size", 1.5),
+            "color": hexc(e.get("color", darken(darkest, 0.45))), "opacity": e.get("opacity", 100)}
+
+
+def plate_body(p):
+    b = p.get("body")
+    if not b or b.get("enabled") is False:
+        return b
+    b = dict(b)
+    if "level" not in b:
+        b["level"] = "outer" if p.get("nested") else "inner"
+    if b.get("stops"):  # explicit body gradient from the reference
+        b["effects"] = [{"type": "gradientOverlay", "stops": stops(b["stops"]), "angle": b.get("angle", 90), "scale": 100}]
+    elif b.get("gradient", True) is not False and p.get("strokes"):
+        # the body gets a gradient only when the ring round it has one, and then the SAME gradient, stretched so it
+        # lines up with the ring's (build_title.jsx sets scale + offset from the real bounds): plate and ring read
+        # as one colour. The ring round an "outer" body is the outermost ring, round an "inner" body the innermost.
+        pick = max if b["level"] == "outer" else min
+        ring = ring_stroke(pick(p["strokes"], key=lambda r: r["size"]), 1, plate_lit(p))
+        if ring.get("stops"):
+            b["matchRing"] = {"stops": ring["stops"], "scale": ring["scale"], "angle": ring["angle"]}
+    return b
+
+
+def face_copy(style):
+    """Face copy above the plate (learned from Ski Summit 2): the visible letters sit in a copy stacked over the plate,
+    with a dark contact shadow that falls on the rings. Default on when there is a plate."""
+    p = style.get("plate", {})
+    fc = style.get("faceCopy", True)
+    if fc is False or not p.get("strokes"):
+        return None
+    if not isinstance(fc, dict) and all(luma(s["color"]) >= WHITE for s in p["strokes"]):
+        return None  # all-white sticker plate (offers): no contact shadow in the sources, a grey one looks muddy
+    fc = fc if isinstance(fc, dict) else {}
+    sh = fc.get("shadow", {})
+    if sh is False:
+        return {"effects": []}
+    outer = max(p["strokes"], key=lambda s: s["size"])["color"]
+    return {"effects": [{"type": "dropShadow", "color": hexc(sh.get("color", darken(outer, 0.6))),
+                         "opacity": sh.get("opacity", 100), "angle": sh.get("angle", 90),
+                         "distance": sh.get("distance", 2.3), "size": sh.get("size", 3.8),
+                         "spread": sh.get("spread", 0), "blend": sh.get("blend", "normal")}]}
+
+
 def plate_rings(p):
     """plate.nested: one outside stroke per nested group, outermost first (TITLE, RING 2, RING 3 ...).
     Stroke sizes in a style are always the total distance from the letters, so each ring gets the difference."""
     strokes = sorted(p.get("strokes", []), key=lambda s: s["size"])
-    rings, prev = [], 0.0
+    rings, prev, lit = [], 0.0, plate_lit(p)
     for s in strokes:
-        rings.append([{"type": "stroke", "size": max(0.5, s["size"] - prev), "color": hexc(s["color"]),
-                       "opacity": s.get("opacity", 100)}])
+        rings.append([ring_stroke(s, max(0.5, s["size"] - prev), lit)])
         prev = s["size"]
     if not rings:
         return None
@@ -238,14 +337,64 @@ def plate_rings(p):
 
 
 def plate_effects(p):
-    fx = []
+    fx, lit = [], plate_lit(p)
     for s in p.get("strokes", []):
-        fx.append({"type": "stroke", "size": s["size"], "color": hexc(s["color"]), "opacity": s.get("opacity", 100)})
+        fx.append(ring_stroke(s, s["size"], lit))
     for sh in ([p["shadow"]] if isinstance(p.get("shadow"), dict) else p.get("shadow", []) or []):
         fx.append({"type": "dropShadow", "color": hexc(sh.get("color", "#000000")), "opacity": sh.get("opacity", 50),
                    "angle": sh.get("angle", 90), "distance": sh.get("distance", 6), "size": sh.get("size", 12),
                    "spread": sh.get("spread", 0)})
     return fx
+
+
+def sparkles_for(fi, ch, sp, seed):
+    """Sparkle dots inside one glyph (learned from Ski Summit 2): small white ellipses in Overlay, away from the edge.
+    Only when the reference shows them (style "sparkles"). Returns dots as fractions of the glyph's ink box
+    (u, v = centre, w, h = size in cap units) so Photoshop can place them on the rotated letter."""
+    if not sp or sp.get("enabled") is False:
+        return []
+    need("PIL", "pillow")
+    import random
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    px = 300  # render size (font size in px)
+    cache = fi.setdefault("_pil", {})
+    if px not in cache:
+        cache[px] = ImageFont.truetype(fi["path"], px)
+    font = cache[px]
+    capu = fi["cap"] * px / fi["upm"]          # cap height in this raster, px
+    im = Image.new("L", (px * 2, px * 2), 0)
+    ImageDraw.Draw(im).text((px // 2, px // 2), ch, font=font, fill=255)
+    box = im.getbbox()
+    if not box:
+        return []
+    margin = max(1, int(capu * sp.get("margin", 8) / 100.0))
+    inner = im.filter(ImageFilter.MinFilter(2 * margin + 1))
+    pts = [(x, y) for y in range(box[1], box[3], 2) for x in range(box[0], box[2], 2) if inner.getpixel((x, y)) > 200]
+    if not pts:
+        return []
+    area = sum(1 for y in range(box[1], box[3], 3) for x in range(box[0], box[2], 3) if im.getpixel((x, y)) > 128) * 9
+    n = round(sp.get("density", 16) * area / (capu * capu))
+    n = max(sp.get("minCount", 2), min(sp.get("maxCount", 12), n))
+    rnd = random.Random(seed)
+    lo, hi = sp.get("min", 1.5), sp.get("max", 6.0)
+    gap = capu * sp.get("spacing", 14) / 100.0
+    dots, tries = [], 0
+    while len(dots) < n and tries < 400:
+        tries += 1
+        x, y = rnd.choice(pts)
+        if any((x - a) ** 2 + (y - b) ** 2 < gap * gap for a, b, _, _ in dots):
+            continue
+        d = lo + (hi - lo) * rnd.random() ** 1.6       # mostly small, a few bigger
+        dots.append((x, y, d, d * (0.6 + 0.4 * rnd.random())))
+    bw, bh = box[2] - box[0], box[3] - box[1]
+    return [{"u": (x - box[0]) / bw, "v": (y - box[1]) / bh, "w": w / 100.0, "h": h / 100.0} for x, y, w, h in dots]
+
+
+def sparkle_style(sp):
+    if not sp or sp.get("enabled") is False:
+        return None
+    return {"color": hexc(sp.get("color", "#FFFFFF")), "blend": sp.get("blend", "overlay"),
+            "opacity": sp.get("opacity", 100), "soft": sp.get("soft", 0.8)}
 
 
 # ----------------------------------------------------------------------------- layout
@@ -346,15 +495,28 @@ def make_job(fi, title, style, out_psd, preview, ref, canvas, margin, name):
     cap0 = min(220.0, (cw * 0.62) / max(w, 0.1), (ch * 0.62) / max(h, 0.1))
     ox, oy = cw / 2 / cap0 - (l + r) / 2, ch / 2 / cap0 - (t + b) / 2
     cx, cy = cw / 2 / cap0, ch / 2 / cap0   # title centre after the shift (main-cap units)
-    jl = []
-    for ln in lines:
+    fc = face_copy(style)
+    jl, seed0 = [], int(style.get("seed", 7))
+    for li, ln in enumerate(lines):
         st = styles[ln["styleName"]]
-        for L in ln["letters"]:
+        for vi, L in enumerate(ln["letters"]):
             L["x"] += ox; L["y"] += oy
+            wst = st
+            if ln.get("words"):
+                wst = styles.get(ln["words"][min(L["w"], len(ln["words"]) - 1)], st)
+            sp = wst.get("sparkles")
+            if sp and sp.get("enabled") is not False:
+                L["sparkles"] = [dict(d, w=d["w"] * L["size"] * fi["cap"] / fi["upm"] ,
+                                      h=d["h"] * L["size"] * fi["cap"] / fi["upm"])
+                                 for d in sparkles_for(fi, L["ch"], sp, seed0 * 1000 + li * 100 + vi)]
+                L["sparkleStyle"] = sparkle_style(sp)
         entry = {"name": ln["name"], "capRel": ln["capRel"], "z": ln["z"], "letters": ln["letters"],
                  "fill": hexc(st.get("fill", "#ffffff")),
                  "faceEffects": face_effects(st), "faceGroupEffects": depth_effects(st),
                  "lineEffects": line_effects(st), "gloss": st.get("gloss")}
+        if fc is not None:
+            entry["lineEffectsBase"] = line_effects(st, "base")
+            entry["lineEffectsCopy"] = line_effects(st, "copy") + fc["effects"]
         if ln.get("words"):
             # per-word styles on one line: each word gets its own group in FACES with its own face, outline and extrude
             ws_list = []
@@ -381,8 +543,10 @@ def make_job(fi, title, style, out_psd, preview, ref, canvas, margin, name):
     plate = style.get("plate", {})
     job = {"title": title.replace("|", " "), "docName": name, "psFont": fi["ps"], "canvasW": cw, "canvasH": ch,
            "margin": margin, "capPx0": round(cap0, 2), "lines": jl,
-           "plate": {"effects": plate_effects(plate), "body": plate.get("body"),
-                     "rings": plate_rings(plate) if plate.get("nested") else None},
+           "plate": {"effects": plate_effects(plate), "body": plate_body(plate),
+                     "rings": plate_rings(plate) if plate.get("nested") else None,
+                     "edge": plate_edge(plate)},
+           "faceCopy": fc is not None,
            "outPsd": out_psd.replace("\\", "/"), "previewPng": preview.replace("\\", "/") if preview else None,
            "reference": ref.replace("\\", "/") if ref else None, "closeDoc": False,
            "brand": BRAND}
