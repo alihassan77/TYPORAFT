@@ -4,3 +4,5 @@ _typoraft/
 work/
 examples/
 .claude/
+*.psd
+*.psb
