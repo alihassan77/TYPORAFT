@@ -98,22 +98,33 @@ TR.blend = function (name) {
 
 TR.num = function (v, def) { return (v === undefined || v === null || isNaN(v)) ? def : Number(v); };
 
-TR.linearContour = function () {
+// Shadow/glow contours. "linear" (default) or "halfRound" (soft rounded edge, used by the SKI Summit title).
+TR.CONTOURS = {
+    linear: ["Linear", [[0, 0], [255, 255]]],
+    halfRound: ["Half Round", [[0, 0], [29, 71], [87, 167], [195, 240], [255, 255]]]
+};
+TR.contour = function (name) {
+    var def = TR.CONTOURS[name] || TR.CONTOURS.linear;
     var c = new ActionDescriptor();
-    c.putString(TR.c("Nm  "), "Linear");
+    c.putString(TR.c("Nm  "), def[0]);
     var pts = new ActionList();
-    var p0 = new ActionDescriptor(); p0.putDouble(TR.c("Hrzn"), 0); p0.putDouble(TR.c("Vrtc"), 0); pts.putObject(TR.c("CrPt"), p0);
-    var p1 = new ActionDescriptor(); p1.putDouble(TR.c("Hrzn"), 255); p1.putDouble(TR.c("Vrtc"), 255); pts.putObject(TR.c("CrPt"), p1);
+    for (var i = 0; i < def[1].length; i++) {
+        var p = new ActionDescriptor();
+        p.putDouble(TR.c("Hrzn"), def[1][i][0]);
+        p.putDouble(TR.c("Vrtc"), def[1][i][1]);
+        pts.putObject(TR.c("CrPt"), p);
+    }
     c.putList(TR.c("Crv "), pts);
     return c;
 };
+TR.linearContour = function () { return TR.contour("linear"); };
 
 // ---------------------------------------------------------------- layer effects (multi-FX aware)
 // Effect objects (all sizes already in PIXELS):
 //   {type:"gradientOverlay", stops:[{color,location,opacity}], angle, scale, blend, opacity}
 //   {type:"colorOverlay", color, blend, opacity}
 //   {type:"stroke", size, color, position:"outside|inside|center", opacity, blend}
-//   {type:"dropShadow"|"innerShadow", color, opacity, angle, distance, spread, size, blend}
+//   {type:"dropShadow"|"innerShadow", color, opacity, angle, distance, spread, size, blend, contour:"linear|halfRound"}
 //   {type:"innerGlow"|"outerGlow", color, opacity, spread, size, blend}
 // Several effects of the same type are allowed (Photoshop stacks them; the FIRST one in the list is drawn on top).
 TR.effectDescriptor = function (e) {
@@ -189,7 +200,7 @@ TR.effectDescriptor = function (e) {
             d.putUnitDouble(TR.c("blur"), TR.c("#Pxl"), Math.round(TR.num(e.size, 0)));
             d.putUnitDouble(TR.c("Nose"), TR.c("#Prc"), 0);
             d.putBoolean(TR.c("AntA"), false);
-            d.putObject(TR.c("TrnS"), TR.c("ShpC"), TR.linearContour());
+            d.putObject(TR.c("TrnS"), TR.c("ShpC"), TR.contour(e.contour));
             if (t === "dropShadow") {
                 d.putBoolean(TR.s("layerConceals"), true);
                 return { key: "DrSh", multi: "dropShadowMulti", d: d };
@@ -207,7 +218,7 @@ TR.effectDescriptor = function (e) {
             d.putUnitDouble(TR.c("Nose"), TR.c("#Prc"), 0);
             d.putUnitDouble(TR.c("ShdN"), TR.c("#Prc"), 0);
             d.putBoolean(TR.c("AntA"), true);
-            d.putObject(TR.c("TrnS"), TR.c("ShpC"), TR.linearContour());
+            d.putObject(TR.c("TrnS"), TR.c("ShpC"), TR.contour(e.contour));
             d.putUnitDouble(TR.c("Inpr"), TR.c("#Prc"), 50);
             if (t === "outerGlow") return { key: "OrGl", multi: null, d: d };
             d.putEnumerated(TR.c("glwS"), TR.c("IGSr"), TR.c("SrcE"));

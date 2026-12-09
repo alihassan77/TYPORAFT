@@ -26,7 +26,7 @@ Claude then:
 3. builds the PSD in Photoshop;
 4. compares it side by side with the reference and tunes it 1–3 times.
 
-You get `<TITLE>.psd` (1024 x 1024, transparent). The reference sits on top as a hidden, locked layer. You also get a compare image in `_typoraft/`.
+You get `<TITLE>.psd` (1024 x 1024, transparent; ask for the reference size or e.g. 589x321 if the title is used at a fixed size in the game). The reference sits on top as a hidden, locked layer. You also get a compare image in `_typoraft/`.
 
 ## What's inside the PSD
 ```
@@ -35,6 +35,7 @@ TITLE <name>            plate: dark ring + white ring + soft shadow
   <line>                word outline + shadow
     FACES               3D extrude (stacked drop shadows)
       <letter> group    live text: gradient, rim light, shade (+ gloss shape)
+    DEPTH               perspective extrude: text copies pushed back to one point (some styles)
   PLATE BODY            rounded shapes filling the gaps behind the letters
 ```
 - Change a letter: edit its text layer. Its styles stay on.
@@ -44,4 +45,5 @@ TITLE <name>            plate: dark ring + white ring + soft shadow
 ## Tips
 - The presets (`bakers-wonders`, `hexa-house`, `offer-pink`, ...) are good starting points even without a reference. Ask for e.g. *"WEEKLY|QUEST in hexa-house style"*.
 - Small hand fixes in Photoshop (nudging a letter, painting a highlight) are expected. The PSD is built to be edited.
-- Not generated: icons/objects around the title (candy, gifts), hand-painted gloss blobs.
+- Not generated: icons/objects around the title (candy, gifts, goggles), hand-painted gloss blobs and painted shading on the extrude. Add props as smart objects with a soft shadow clipped onto the TITLE group.
+- Want the pushed-back 3D look of SKI Summit? Ask for the `ski-summit` style or "perspective extrude".

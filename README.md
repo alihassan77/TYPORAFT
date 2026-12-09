@@ -31,7 +31,7 @@ GUIDE.md                    short team guide
 assets/                     banner.png, TYPORAFT_logo.psd
 reference/                  recipe.md (learned from the PSDs), style-schema.md
 styles/                     7 presets: bakers-wonders, ribbons-bells, atlantis-empire,
-                            glitter-gorge, offer-pink, freedom-ribbon, hexa-house, brand-brass
+                            glitter-gorge, offer-pink, freedom-ribbon, hexa-house, brand-brass, ski-summit
 scripts/typoraft.py         CLI: font, sample, styles, build, compare, install
 scripts/jsx/                Photoshop builder (build_title.jsx, tr_common.jsxinc)
 ```

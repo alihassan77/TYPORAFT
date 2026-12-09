@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TYPORAFT - Illustrative Title Creation Skill by Ali.
 
-Font file + reference image + title text  ->  1024x1024 PSD with live text per letter and
+Font file + reference image + title text  ->  PSD (1024x1024 by default) with live text per letter and
 layer styles (gradient face, rim light, extrude, outline, plate), built by Photoshop.
 
 Commands
@@ -9,7 +9,7 @@ Commands
   python typoraft.py sample  --image ref.png [--at x,y ...] [--column x] [--palette N]
   python typoraft.py styles                                list style presets
   python typoraft.py build   --font F.ttf --title "LAND|of|WONDERS" --style style.json
-                             [--ref ref.png] [--out DIR] [--name NAME] [--margin 64] [--canvas 1024]
+                             [--ref ref.png] [--out DIR] [--name NAME] [--margin 64] [--canvas 1024|WxH|ref]
   python typoraft.py compare --ref ref.png --preview preview.png [--out compare.png]
   python typoraft.py install                               copy this skill into ~/.claude/skills/typoraft
 
@@ -147,12 +147,12 @@ def face_effects(st):
     for r in st.get("rims", []) + ([st["rim"]] if st.get("rim") else []):
         fx.append({"type": "innerShadow", "color": hexc(r.get("color", "#ffffff")), "opacity": r.get("opacity", 100),
                    "angle": r.get("angle", 90), "distance": r.get("distance", 4), "size": r.get("size", 0),
-                   "spread": r.get("spread", 0), "blend": r.get("blend", "normal")})
+                   "spread": r.get("spread", 0), "blend": r.get("blend", "normal"), "contour": r.get("contour", "linear")})
     if st.get("shade"):
         r = st["shade"]
         fx.append({"type": "innerShadow", "color": hexc(r["color"]), "opacity": r.get("opacity", 60),
                    "angle": r.get("angle", -90), "distance": r.get("distance", 3), "size": r.get("size", 3),
-                   "spread": r.get("spread", 0), "blend": r.get("blend", "normal")})
+                   "spread": r.get("spread", 0), "blend": r.get("blend", "normal"), "contour": r.get("contour", "linear")})
     if st.get("innerGlow"):
         g = st["innerGlow"]
         fx.append({"type": "innerGlow", "color": hexc(g["color"]), "opacity": g.get("opacity", 100),
@@ -171,7 +171,7 @@ def face_effects(st):
 
 def depth_effects(st):
     d = st.get("depth")
-    if not d or not d.get("distance"):
+    if not d or d.get("mode") == "perspective" or not d.get("distance"):
         return []
     D = float(d["distance"])
     steps = int(d.get("steps") or min(10, max(1, math.ceil(D / 3.0))))
@@ -186,8 +186,31 @@ def depth_effects(st):
     return fx  # nearest first = drawn on top
 
 
+def perspective_depth(st):
+    """depth.mode "perspective": letter copies scaled toward a vanishing point (learned from SKI Summit).
+    Returns the job part; the vanishing point itself is added in make_job."""
+    d = st.get("depth")
+    if not d or d.get("mode") != "perspective":
+        return None
+    color = hexc(d.get("color", "#000000"))
+    fx = []
+    if d.get("gradient"):  # soft shading over the depth (the source artist painted this by hand)
+        g = d["gradient"]
+        fx.append({"type": "gradientOverlay", "stops": stops(g["stops"]), "angle": g.get("angle", -90),
+                   "scale": g.get("scale", 100), "opacity": g.get("opacity", 60), "blend": g.get("blend", "normal")})
+    else:  # Photoshop draws Color Overlay above Gradient Overlay, so use it only when there is no shading
+        fx.append({"type": "colorOverlay", "color": color})
+    return {"scale": d.get("scale", 86) / 100.0, "steps": int(d.get("steps", 10)), "color": color, "fx": fx,
+            "vanish": d.get("vanish", {})}
+
+
 def line_effects(st):
     fx = []
+    if st.get("lineShade"):  # inner shadow from below on the whole line (face + depth): dark bottom edge
+        r = st["lineShade"]
+        fx.append({"type": "innerShadow", "color": hexc(r["color"]), "opacity": r.get("opacity", 45),
+                   "angle": r.get("angle", -95), "distance": r.get("distance", 3), "size": r.get("size", 4),
+                   "spread": r.get("spread", 0), "blend": r.get("blend", "normal"), "contour": r.get("contour", "halfRound")})
     for s in st.get("outline", []):
         fx.append({"type": "stroke", "size": s.get("size", 3), "color": hexc(s["color"]), "opacity": s.get("opacity", 100),
                    "position": s.get("position", "outside")})
@@ -196,6 +219,21 @@ def line_effects(st):
                    "angle": sh.get("angle", 90), "distance": sh.get("distance", 6), "size": sh.get("size", 12),
                    "spread": sh.get("spread", 0), "blend": sh.get("blend", "normal")})
     return fx
+
+
+def plate_rings(p):
+    """plate.nested: one outside stroke per nested group, outermost first (TITLE, RING 2, RING 3 ...).
+    Stroke sizes in a style are always the total distance from the letters, so each ring gets the difference."""
+    strokes = sorted(p.get("strokes", []), key=lambda s: s["size"])
+    rings, prev = [], 0.0
+    for s in strokes:
+        rings.append([{"type": "stroke", "size": max(0.5, s["size"] - prev), "color": hexc(s["color"]),
+                       "opacity": s.get("opacity", 100)}])
+        prev = s["size"]
+    if not rings:
+        return None
+    rings[-1] += [e for e in plate_effects(p) if e["type"] == "dropShadow"]
+    return list(reversed(rings))
 
 
 def plate_effects(p):
@@ -292,27 +330,39 @@ def layout(fi, title, style):
 
 
 def make_job(fi, title, style, out_psd, preview, ref, canvas, margin, name):
+    cw, ch = canvas if isinstance(canvas, (tuple, list)) else (canvas, canvas)
     lines = layout(fi, title, style)
     styles = style.get("styles", {})
     # total extent in cap units (ink only) -> probe cap size so pass 1 sits inside the canvas
     l = min(L["ink"][0] for L in lines); r = max(L["ink"][2] for L in lines)
     t = min(L["ink"][1] for L in lines); b = max(L["ink"][3] for L in lines)
     w, h = r - l, b - t
-    cap0 = min(220.0, (canvas * 0.62) / max(w, 0.1), (canvas * 0.62) / max(h, 0.1))
-    ox, oy = canvas / 2 / cap0 - (l + r) / 2, canvas / 2 / cap0 - (t + b) / 2
+    cap0 = min(220.0, (cw * 0.62) / max(w, 0.1), (ch * 0.62) / max(h, 0.1))
+    ox, oy = cw / 2 / cap0 - (l + r) / 2, ch / 2 / cap0 - (t + b) / 2
+    cx, cy = cw / 2 / cap0, ch / 2 / cap0   # title centre after the shift (main-cap units)
     jl = []
     for ln in lines:
         st = styles[ln["styleName"]]
         for L in ln["letters"]:
             L["x"] += ox; L["y"] += oy
-        jl.append({"name": ln["name"], "capRel": ln["capRel"], "z": ln["z"], "letters": ln["letters"],
-                   "fill": hexc(st.get("fill", "#ffffff")),
-                   "faceEffects": face_effects(st), "faceGroupEffects": depth_effects(st),
-                   "lineEffects": line_effects(st), "gloss": st.get("gloss")})
+        entry = {"name": ln["name"], "capRel": ln["capRel"], "z": ln["z"], "letters": ln["letters"],
+                 "fill": hexc(st.get("fill", "#ffffff")),
+                 "faceEffects": face_effects(st), "faceGroupEffects": depth_effects(st),
+                 "lineEffects": line_effects(st), "gloss": st.get("gloss")}
+        pd = perspective_depth(st)
+        if pd:
+            # one vanishing point for the whole title (in SKI Summit both words share it): the title centre
+            # plus an optional offset in % of the main cap
+            van = pd.pop("vanish") or {}
+            pd["vx"] = cx + van.get("x", 0) / 100.0
+            pd["vy"] = cy + van.get("y", 0) / 100.0
+            entry["persp"] = pd
+        jl.append(entry)
     plate = style.get("plate", {})
-    job = {"title": title.replace("|", " "), "docName": name, "psFont": fi["ps"], "canvas": canvas, "margin": margin,
-           "capPx0": round(cap0, 2), "lines": jl,
-           "plate": {"effects": plate_effects(plate), "body": plate.get("body")},
+    job = {"title": title.replace("|", " "), "docName": name, "psFont": fi["ps"], "canvasW": cw, "canvasH": ch,
+           "margin": margin, "capPx0": round(cap0, 2), "lines": jl,
+           "plate": {"effects": plate_effects(plate), "body": plate.get("body"),
+                     "rings": plate_rings(plate) if plate.get("nested") else None},
            "outPsd": out_psd.replace("\\", "/"), "previewPng": preview.replace("\\", "/") if preview else None,
            "reference": ref.replace("\\", "/") if ref else None, "closeDoc": False,
            "brand": BRAND}
@@ -398,6 +448,21 @@ def cmd_font(a):
     print(json.dumps(res, indent=1))
 
 
+def parse_canvas(v, ref):
+    """1024 | 589x321 | ref (the reference image size, for titles made at their in-game size)."""
+    v = str(v).lower().strip()
+    if v == "ref":
+        if not ref:
+            raise SystemExit("--canvas ref needs --ref")
+        from PIL import Image
+        with Image.open(ref) as im:
+            return im.size
+    if "x" in v:
+        w, h = v.split("x")
+        return int(w), int(h)
+    return int(v), int(v)
+
+
 def cmd_build(a):
     fi = font_info(a.font)
     used, new = install_font(a.font, fi)
@@ -409,7 +474,7 @@ def cmd_build(a):
     out_psd = os.path.join(out_dir, name + ".psd")
     preview = os.path.join(work, name + "_preview.png")
     job = make_job(fi, a.title, style, out_psd, preview, os.path.abspath(a.ref) if a.ref else None,
-                   a.canvas, a.margin, name)
+                   parse_canvas(a.canvas or style.get("canvas") or "1024", a.ref), a.margin, name)
     job["closeDoc"] = a.close
     job_path = os.path.join(work, name + "_job.json")
     with open(job_path, "w", encoding="utf-8") as f:
@@ -463,7 +528,8 @@ def main():
     p = sub.add_parser("build")
     p.add_argument("--font", required=True); p.add_argument("--title", required=True); p.add_argument("--style", required=True)
     p.add_argument("--ref"); p.add_argument("--out"); p.add_argument("--name")
-    p.add_argument("--canvas", type=int, default=1024); p.add_argument("--margin", type=int, default=64)
+    p.add_argument("--canvas", help="1024 (default), WxH e.g. 589x321, or ref = the reference image size")
+    p.add_argument("--margin", type=int, default=64)
     p.add_argument("--close", action="store_true", help="close the document in Photoshop after saving")
     p = sub.add_parser("compare"); p.add_argument("--ref", required=True); p.add_argument("--preview", required=True); p.add_argument("--out")
     a = ap.parse_args()

@@ -1,0 +1,36 @@
+{
+ "description": "Perspective depth (letters pushed back toward one vanishing point), cyan top word + cream bottom word, bottom-edge line shade, nested navy + white rings, plate body only between the lines",
+ "source": "Hexa Sort Christmas Pass revamp: SKI Summit title.psb",
+ "canvas": "1024",
+ "lineGap": -16,
+ "tracking": 3,
+ "lines": [
+  {"style": "top", "size": 100, "letters": [{"rot": 8}, {"rot": -6}, {"rot": -7.5}]},
+  {"style": "bottom", "size": 60, "bounce": {"pattern": "ends", "scale": 38, "rotate": 0, "lift": 0}}
+ ],
+ "styles": {
+  "top": {
+   "gradient": {"stops": [["#7FFFF7", 9], ["#00A2FF", 71]], "angle": -90, "scale": 101},
+   "rim": {"color": "#FFFFFF", "opacity": 50, "angle": 70, "distance": 1.3, "size": 3.3, "contour": "halfRound"},
+   "lineShade": {"color": "#0063AE", "opacity": 50, "angle": -95, "distance": 2.6, "size": 4, "contour": "halfRound"},
+   "depth": {"mode": "perspective", "scale": 86, "steps": 10, "color": "#0091C7",
+             "vanish": {"x": 0, "y": 36},
+             "gradient": {"stops": [["#0091C7", 0, 0], ["#00609E", 100, 100]], "angle": -90, "opacity": 70}},
+   "outline": []
+  },
+  "bottom": {
+   "gradient": {"stops": [["#FFFBE9", 64], ["#FFC1C1", 100]], "angle": -90, "scale": 101},
+   "rim": {"color": "#FFFFFF", "opacity": 50, "angle": 70, "distance": 2.2, "size": 5.5, "contour": "halfRound"},
+   "lineShade": {"color": "#A21F44", "opacity": 40, "angle": -95, "distance": 4.4, "size": 6.6, "contour": "halfRound"},
+   "depth": {"mode": "perspective", "scale": 86, "steps": 10, "color": "#BF4B6C",
+             "vanish": {"x": 0, "y": 36},
+             "gradient": {"stops": [["#A020D8", 0, 85], ["#BF4B6C", 70, 0]], "angle": -90, "opacity": 80}},
+   "outline": []
+  }
+ },
+ "plate": {
+  "nested": true,
+  "strokes": [{"size": 9.2, "color": "#000387"}, {"size": 13.2, "color": "#F6FEFF"}],
+  "body": {"mode": "gaps", "color": "#000387", "radius": 8, "insetX": 30}
+ }
+}
