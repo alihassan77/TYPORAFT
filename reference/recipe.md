@@ -67,4 +67,5 @@ These are in the source titles but TYPORAFT does not make them:
 | `freedom-ribbon` | pale blue + gold, hard red extrude + red outline, **no plate** (sits on a ribbon) |
 | `hexa-house` | gold + lilac, purple extrude, purple ring + white ring (the stylized headers sheet) |
 | `brand-brass` | cream-to-brass face, dark bronze extrude, charcoal plate with a brass ring (the TYPORAFT / TYVO brand look) |
+| `two-tone-pop` | one line, two words in two colour schemes (yellow-orange + cyan-blue), inside edge + pale inner line, own extrude per word, blue plate with a dark blue edge (PopZoe look) |
 | `ski-summit` | cyan top word + cream/pink bottom word, **perspective** extrude toward one vanishing point, bottom-edge line shade, nested navy + white rings, plate body only between the lines |

@@ -17,7 +17,9 @@ All sizes and distances are **% of cap height**: of the line itself for line sty
      "bounce": {"pattern": "ends", "rotate": 3, "lift": 2, "scale": 16},
      "tracking": -3, "dx": 0, "dy": 0,                       // line nudge in % of main cap
      "letters": [{"rot": -4, "lift": 2, "scale": 118, "dx": 0}, {}, ...]  // explicit per letter (overrides bounce)
-    }
+    },
+    {"style": "line", "size": 100, "words": ["pop", "zoe"], "spaceScale": 0.25}  // a style per word on one line
+  ],
   ],
   "styles": {
     "main": {
@@ -29,7 +31,7 @@ All sizes and distances are **% of cap height**: of the line itself for line sty
       "rims": [ ... ],                                       // several light inner shadows
       "shade": {"color": "#a42e2f", "opacity": 80, "angle": -75, "distance": 2, "size": 3},
       "innerGlow": {"color": "#d6008d", "opacity": 100, "size": 4},
-      "faceStrokes": [{"size": 2, "color": "#c4002d"}],      // stroke directly on the letters
+      "faceStrokes": [{"size": 2, "color": "#c4002d", "position": "outside"}],  // stroke on the letters: outside|inside|center
       "extraFace": [ {raw effect} ],                         // anything else, raw TR effect objects
       "depth": {"distance": 28, "angle": 90, "steps": 10, "grow": 2,
                 "bands": [{"color": "#2b67a0", "until": 35}, {"color": "#1f3a74", "until": 100}]},
@@ -56,6 +58,12 @@ All sizes and distances are **% of cap height**: of the line itself for line sty
 
 ### depth
 `distance` is the total extrude length. It is split into `steps` hard drop shadows (default `ceil(distance/3)`, max 10) with spread 100. `grow` (size) slightly dilates each copy so curved edges don't show steps. `bands` colour each step by how far it is from the face (`until` in % of `distance`). The near band is drawn on top.
+
+### lines[].words
+Gives each word of one line its own style (PopZoe: yellow "Pop", blue "ZOE"). `words` lists style names in word order; the last one repeats. Inside FACES each word gets its own group. The face effects of the word style go on its letters. Its `outline` strokes and its `depth` extrude go on the word group, so each word has its own edge and its own extrude colour. The line style (`style`) still gives the line-level effects (outline, shadow, `lineShade`). `spaceScale` (default 0.6) sets the gap between words as a share of the font's space width.
+
+### plate.shadow and the ring
+A drop shadow is drawn from a group's contents and does **not** include that group's own stroke. So a plate shadow on TITLE starts under the rings. A hard "plate edge" shadow (spread 100) must have a `distance` larger than the ring, or it shows only where the plate body is. Better: set `plate.nested: true`, so the rings sit on inner groups and the TITLE shadow follows the whole ringed plate (`two-tone-pop` does this).
 
 ### depth, mode "perspective"
 Learned from SKI Summit. Under FACES the line gets a `DEPTH` group of `steps` live-text copies of its letters. Each copy is scaled a bit more toward one **vanishing point**, until the last is at `scale` % (86 in the source). Every word shows depth on the side that faces away from the point, as if the title is pushed back in 3D: the top word gets depth below, the bottom word above, outer letters toward the middle.

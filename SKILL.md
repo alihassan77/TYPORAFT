@@ -29,7 +29,7 @@ Everything runs through `scripts/typoraft.py`, which lays out the letters with t
 5. **Build:** `$TR build --font <file> --title "<A|B>" --style <TitleName>.style.json --ref <ref.png> --out <folder>`
    It writes `<folder>/<TitleName>.psd`, plus `_typoraft/<TitleName>_preview.png` and `_compare.png` (reference left, result right, on the reference's background colour).
 6. **Compare and tune:** read `_compare.png`. Fix the biggest difference first: proportions (line `size`, `lineGap`, `tracking`, bounce), then extrude depth/colours, then the plate rings, then fine colour. Rebuild (it overwrites). Usually 1–3 rounds. Then show the user the compare image and the PSD path, and take feedback in their words.
-7. Leave the PSD open in Photoshop unless the user asks otherwise (`--close` closes it).
+7. Leave the PSD open in Photoshop unless the user asks otherwise (`--close` closes it). A rebuild closes the open copy of the same PSD first (without saving) and overwrites it, so warn the user before rebuilding a PSD they have edited.
 
 ## Rules (what makes the PSD "editable")
 
@@ -38,6 +38,7 @@ Everything runs through `scripts/typoraft.py`, which lays out the letters with t
   - **Letter text layer:** gradient overlay, rim (light inner shadow), shade (dark inner shadow), inner glow.
   - **FACES group of a line:** extrude, as stacked hard drop shadows (spread 100). This puts each word's depth behind all its letters, so no hand-drawn side shapes are needed.
   - **DEPTH group of a line** (`depth.mode: "perspective"`, from SKI Summit): live-text copies of the letters scaled toward one vanishing point, one colour overlay (or a shading gradient), a thin seam stroke.
+  - **Word groups** (`lines[].words`, one style per word on one line, e.g. two-colour titles): word outline + its own extrude.
   - **Line group:** word outline stroke(s), the soft line shadow and `lineShade` (inner shadow from below = dark bottom edge on face + depth).
   - **TITLE group:** the plate, i.e. the dark ring stroke, the white ring stroke and a soft shadow. With `plate.nested` each ring gets its own group (TITLE > RING 2 > lines), like SKI Summit.
 - **Vector shapes only where styles can't do it:** `PLATE BODY` rounded rectangles (they fill the gaps between letters and lines so the plate reads as one sticker; `"mode": "gaps"` fills only between lines) and optional clipped `gloss` ellipses. Turn the body off (`"body": {"enabled": false}`) for titles without a closed plate.

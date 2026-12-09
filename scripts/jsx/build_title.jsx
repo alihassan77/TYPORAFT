@@ -10,6 +10,7 @@
 //       FACES            group  fx: extrude = stacked hard drop shadows (depth mode "stack")
 //       DEPTH            group  fx: colour overlay (+ gradient, seam stroke); live text copies scaled
 //                                   toward a vanishing point (depth mode "perspective")
+//         [<word>]       optional group per word (lines[].words)  fx: word outline + extrude
 //         <letter>       group  (one per letter, in reading order)
 //           gloss        optional ellipse clipped to the letter
 //           <letter>     LIVE text layer  fx: gradient overlay, rim/shade inner shadows, inner glow
@@ -27,6 +28,14 @@
         var job = TR.parseJSON(TR.readText(TR_JOB));
         if (!TR.fontExists(job.psFont)) {
             throw new Error("Photoshop does not see the font '" + job.psFont + "'. Install it (typoraft.py does this) and restart Photoshop if it was already open.");
+        }
+        // A rebuild overwrites the output PSD. If an earlier build of it is still open, app.open() below would hand back
+        // that old document (stale preview, old file saved again), so close it first.
+        var outF = new File(job.outPsd);
+        for (var di = app.documents.length - 1; di >= 0; di--) {
+            try {
+                if (app.documents[di].fullName.fsName.toLowerCase() === outF.fsName.toLowerCase()) app.documents[di].close(SaveOptions.DONOTSAVECHANGES);
+            } catch (eDoc) { } // never-saved documents have no fullName
         }
         var W = job.canvasW || job.canvas || 1024, H = job.canvasH || job.canvas || 1024;
         var doc = app.documents.add(W, H, 72, job.docName || "title", NewDocumentMode.RGB, DocumentFill.TRANSPARENT);
@@ -166,15 +175,20 @@
         var g = TR.addGroup(parent, ln.name);
         if (ln.persp) buildPerspectiveDepth(g, ln, cap, f); // added first = sits under FACES
         var faces = TR.addGroup(g, "FACES");
+        // per-word groups (lines[].words): the last word is added first so the first word ends on top
+        var wordGroups = [];
+        if (ln.words) for (var w = ln.words.length - 1; w >= 0; w--) wordGroups[w] = TR.addGroup(faces, ln.words[w].name);
         // letters: add last letter first so that reading order is top->bottom in the panel
         for (var i = ln.letters.length - 1; i >= 0; i--) {
             var L = ln.letters[i];
-            var lg = TR.addGroup(faces, L.name || L.ch);
-            var t = TR.addText(lg, L.ch, L.ch, ln.psFont || job.psFont, L.size * cap, L.x * cap, L.y * cap, ln.fill || "#FFFFFF");
+            var W = ln.words ? ln.words[Math.min(L.w || 0, ln.words.length - 1)] : null;
+            var lg = TR.addGroup(W ? wordGroups[Math.min(L.w || 0, ln.words.length - 1)] : faces, L.name || L.ch);
+            var t = TR.addText(lg, L.ch, L.ch, ln.psFont || job.psFont, L.size * cap, L.x * cap, L.y * cap, (W && W.fill) || ln.fill || "#FFFFFF");
             if (L.rot) t.rotate(L.rot, AnchorPosition.MIDDLECENTER);
-            TR.setEffects(t, scaleFx(L.effects || ln.faceEffects, f));
+            TR.setEffects(t, scaleFx(L.effects || (W && W.faceEffects) || ln.faceEffects, f));
             if (ln.gloss && ln.gloss.enabled !== false) addGloss(lg, t, ln.gloss);
         }
+        for (var wj = 0; wj < wordGroups.length; wj++) TR.setEffects(wordGroups[wj], scaleFx(ln.words[wj].groupEffects, f));
         TR.setEffects(faces, scaleFx(ln.faceGroupEffects, f));
         TR.setEffects(g, scaleFx(ln.lineEffects, f));
         return { group: g, facesId: faces.id };

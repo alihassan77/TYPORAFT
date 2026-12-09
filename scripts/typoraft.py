@@ -164,7 +164,8 @@ def face_effects(st):
     if st.get("color") and not grads:
         fx.append({"type": "colorOverlay", "color": hexc(st["color"])})
     for s in st.get("faceStrokes", []):
-        fx.append({"type": "stroke", "size": s.get("size", 2), "color": hexc(s["color"]), "opacity": s.get("opacity", 100)})
+        fx.append({"type": "stroke", "size": s.get("size", 2), "color": hexc(s["color"]), "opacity": s.get("opacity", 100),
+                   "position": s.get("position", "outside")})
     fx += st.get("extraFace", [])
     return fx
 
@@ -288,13 +289,17 @@ def layout(fi, title, style):
         overrides = ld.get("letters", [])
         chars = [ch for ch in text]
         visible = [ch for ch in chars if not ch.isspace()]
-        x, letters, vi = 0.0, [], 0
+        x, letters, vi, wi, prev_space = 0.0, [], 0, 0, False
         top, bot, left, right = 1e9, -1e9, 1e9, -1e9
         for ch in chars:
             if ch.isspace():
+                prev_space = bool(letters)
                 adv = fi["hmtx"][fi["cmap"][32]][0] if 32 in fi["cmap"] else upm * 0.25
                 x += adv * fs / upm * ld.get("spaceScale", 0.6) + track
                 continue
+            if prev_space:
+                wi += 1
+                prev_space = False
             adv, b = glyph_metrics(fi, ch)
             rot, lift, sc = bounce_for(vi, len(visible), bounce)
             ov = overrides[vi] if vi < len(overrides) and overrides[vi] else {}
@@ -304,7 +309,7 @@ def layout(fi, title, style):
             base_y = -lift / 100.0 * c                       # y down; lift moves up
             dx = ov.get("dx", 0) / 100.0 * c
             gx = x + dx
-            letters.append({"ch": ch, "name": ch, "x": gx, "y": base_y, "size": fsi, "rot": rot})
+            letters.append({"ch": ch, "name": ch, "x": gx, "y": base_y, "size": fsi, "rot": rot, "w": wi})
             left = min(left, gx + b[0] * k); right = max(right, gx + b[2] * k)
             top = min(top, base_y - b[3] * k); bot = max(bot, base_y - b[1] * k)
             x += adv * k + track
@@ -320,6 +325,7 @@ def layout(fi, title, style):
         # gap uses the NEXT line's size feel: apply after; good enough with the current line cap
         out_lines.append({"name": text.strip() or f"line {li+1}", "capRel": c, "z": ld.get("z", 100 - li if not ld.get("onTop") else 1000),
                           "letters": letters, "styleName": ld.get("style", "main"),
+                          "words": ld.get("words"), "wordNames": text.split(),
                           "ink": [left + shift_x, top + shift_y, right + shift_x, bot + shift_y],
                           "dx": ld.get("dx", 0) / 100.0, "dy": ld.get("dy", 0) / 100.0})
     # optional per-line nudges (in main-cap %)
@@ -349,6 +355,20 @@ def make_job(fi, title, style, out_psd, preview, ref, canvas, margin, name):
                  "fill": hexc(st.get("fill", "#ffffff")),
                  "faceEffects": face_effects(st), "faceGroupEffects": depth_effects(st),
                  "lineEffects": line_effects(st), "gloss": st.get("gloss")}
+        if ln.get("words"):
+            # per-word styles on one line: each word gets its own group in FACES with its own face, outline and extrude
+            ws_list = []
+            for wi, wname in enumerate(ln["wordNames"]):
+                wsn = ln["words"][min(wi, len(ln["words"]) - 1)]
+                ws = styles.get(wsn)
+                if ws is None:
+                    raise SystemExit(f"word style '{wsn}' not found in styles")
+                outl = [{"type": "stroke", "size": s.get("size", 3), "color": hexc(s["color"]),
+                         "opacity": s.get("opacity", 100), "position": s.get("position", "outside")}
+                        for s in ws.get("outline", [])]
+                ws_list.append({"name": wname, "faceEffects": face_effects(ws),
+                                "groupEffects": outl + depth_effects(ws), "fill": hexc(ws.get("fill", "#ffffff"))})
+            entry["words"] = ws_list
         pd = perspective_depth(st)
         if pd:
             # one vanishing point for the whole title (in SKI Summit both words share it): the title centre
@@ -512,8 +532,13 @@ def cmd_install(a):
     if os.path.abspath(dst) == os.path.abspath(SKILL):
         print("already running from the installed copy"); return
     if os.path.exists(dst):
-        shutil.rmtree(dst)
-    shutil.copytree(SKILL, dst, ignore=shutil.ignore_patterns("__pycache__", "_typoraft", "examples", "work", "*.psd"))
+        import stat
+        def _force(func, path, *_):  # git objects are read-only on Windows
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+        shutil.rmtree(dst, onerror=_force)
+    shutil.copytree(SKILL, dst, ignore=shutil.ignore_patterns("__pycache__", "_typoraft", "examples", "work", "*.psd", "*.psb",
+                                                              ".git", ".gitignore"))
     print(json.dumps({"installed": dst}))
 
 

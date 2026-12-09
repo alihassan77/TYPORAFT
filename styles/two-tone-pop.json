@@ -1,0 +1,183 @@
+{
+ "description": "Two-tone one-liner: yellow-orange first word + cyan-blue second word (per-word styles), inside edge + pale inner line, own extrude per word, blue plate with a dark blue plate edge",
+ "source": "PopZoe reference image (Ski Summit test)",
+ "lineGap": -6,
+ "tracking": -1,
+ "lines": [
+  {
+   "style": "line",
+   "size": 100,
+   "words": [
+    "pop",
+    "zoe"
+   ],
+   "spaceScale": 0.25,
+   "bounce": {
+    "pattern": "alternate",
+    "rotate": 6,
+    "lift": 3,
+    "scale": 0
+   }
+  }
+ ],
+ "styles": {
+  "line": {
+   "outline": []
+  },
+  "pop": {
+   "gradient": {
+    "stops": [
+     [
+      "#FFF79A",
+      0
+     ],
+     [
+      "#FCF332",
+      22
+     ],
+     [
+      "#FCEF34",
+      42
+     ],
+     [
+      "#F7B50A",
+      62
+     ],
+     [
+      "#EE4D01",
+      86
+     ],
+     [
+      "#E13B04",
+      100
+     ]
+    ],
+    "angle": -90,
+    "scale": 100
+   },
+   "faceStrokes": [
+    {
+     "size": 2.2,
+     "color": "#F29A16",
+     "position": "inside"
+    }
+   ],
+   "rim": {
+    "color": "#FFFBA0",
+    "opacity": 100,
+    "angle": 90,
+    "distance": 0,
+    "size": 6,
+    "spread": 70
+   },
+   "depth": {
+    "distance": 11,
+    "angle": 90,
+    "grow": 1.5,
+    "bands": [
+     {
+      "color": "#D9520C",
+      "until": 45
+     },
+     {
+      "color": "#A9330A",
+      "until": 100
+     }
+    ]
+   },
+   "outline": []
+  },
+  "zoe": {
+   "gradient": {
+    "stops": [
+     [
+      "#B4FCFF",
+      0
+     ],
+     [
+      "#7FF1FF",
+      35
+     ],
+     [
+      "#6BE8FB",
+      70
+     ],
+     [
+      "#46C6F4",
+      100
+     ]
+    ],
+    "angle": -90,
+    "scale": 100
+   },
+   "faceStrokes": [
+    {
+     "size": 1.8,
+     "color": "#0E87DB",
+     "position": "inside"
+    }
+   ],
+   "rim": {
+    "color": "#D5FFFF",
+    "opacity": 100,
+    "angle": 90,
+    "distance": 0,
+    "size": 6,
+    "spread": 70
+   },
+   "depth": {
+    "distance": 11,
+    "angle": 90,
+    "grow": 1.5,
+    "bands": [
+     {
+      "color": "#1A86E8",
+      "until": 45
+     },
+     {
+      "color": "#1262CC",
+      "until": 100
+     }
+    ]
+   },
+   "outline": []
+  }
+ },
+ "plate": {
+  "strokes": [
+   {
+    "size": 13,
+    "color": "#3EA5F6"
+   },
+   {
+    "size": 15.5,
+    "color": "#1458CF"
+   }
+  ],
+  "shadow": [
+   {
+    "color": "#0A2E9C",
+    "opacity": 100,
+    "angle": 90,
+    "distance": 10,
+    "size": 1,
+    "spread": 100
+   },
+   {
+    "color": "#0A2E9C",
+    "opacity": 35,
+    "angle": 90,
+    "distance": 13,
+    "size": 14,
+    "spread": 0
+   }
+  ],
+  "body": {
+   "color": "#3EA5F6",
+   "radius": 30,
+   "insetX": 20,
+   "insetY": 38
+  },
+  "nested": true
+ }
+}
