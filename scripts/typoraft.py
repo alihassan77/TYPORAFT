@@ -540,7 +540,14 @@ def make_job(fi, title, style, out_psd, preview, ref, canvas, margin, name):
             pd["vy"] = cy + van.get("y", 0) / 100.0
             entry["persp"] = pd
         jl.append(entry)
-    plate = style.get("plate", {})
+    plate = dict(style.get("plate", {}))
+    if "nested" not in plate and plate.get("strokes"):
+        # a hard plate thickness (spread 100) must follow the RING, but a drop shadow skips its own group's
+        # stroke: on a flat plate it shows as dark "feet" under each letter. Nesting puts the ring on an inner group.
+        sh = plate.get("shadow")
+        sh = sh if isinstance(sh, list) else [sh] if sh else []
+        if any(x.get("spread", 0) >= 100 for x in sh):
+            plate["nested"] = True
     job = {"title": title.replace("|", " "), "docName": name, "psFont": fi["ps"], "canvasW": cw, "canvasH": ch,
            "margin": margin, "capPx0": round(cap0, 2), "lines": jl,
            "plate": {"effects": plate_effects(plate), "body": plate_body(plate),

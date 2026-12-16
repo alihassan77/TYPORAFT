@@ -187,6 +187,20 @@
                     bodyShapes.push(TR.addShape(bodyGroup, nm, "rect", pl, pc.t + itop, pr, lb[3] - ibot + down, rad, p.body.color || "#2b2b6e"));
                 }
             }
+            // bridge between stacked lines (JOLLY / BUNDLES): the pieces stop insetBottom above a line's bottom and
+            // insetTop below the next line's top, which can leave a small hole where the ring draws a ring of its own.
+            // One rect from the middle of each line to the middle of the next, as wide as both overlap minus insetX.
+            if (p.body.bridge !== false) {
+                for (var bj = 0; bj < lines.length - 1; bj++) {
+                    var ba = TR.boundsById(lineGroups[bj].facesId).noFx, bn = TR.boundsById(lineGroups[bj + 1].facesId).noFx;
+                    var bc = cap * Math.min(lines[bj].capRel || 1, lines[bj + 1].capRel || 1);
+                    var bix = (p.body.insetX || 12) / 100 * bc;
+                    var bl = Math.max(ba[0], bn[0]) + bix, br = Math.min(ba[2], bn[2]) - bix;
+                    var bt = (ba[1] + ba[3]) / 2, bbm = (bn[1] + bn[3]) / 2;
+                    if (br > bl && bbm > bt) bodyShapes.push(TR.addShape(bodyGroup, "body " + lines[bj].name + " / " + lines[bj + 1].name,
+                        "rect", bl, bt, br, bbm, (p.body.radius || 30) / 100 * bc, p.body.color || "#2b2b6e"));
+                }
+            }
         }
         if (rings) {
             for (var rj = 0; rj < rings.length; rj++) TR.setEffects(ringGroups[rj], scaleFx(rings[rj], cap / 100));
